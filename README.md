@@ -1,29 +1,67 @@
-# Welcome to your Lovable project
+# Unreel
 
-This project was built with [Lovable](https://lovable.dev).
+Save places from reels to your own map.
 
-## Build with Lovable
+Paste an Instagram, TikTok or YouTube link. Unreel reads the caption, works out the venue, and pins it on your map with the reel attached. Rate it, add photos, keep your addresses, and share the whole map with a friend in one tap.
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+**Try it:** https://unreel.vercel.app (public beta, free, no card)
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+Open source under MIT. Started in Lovable, now a plain TanStack Start app you can run anywhere.
 
-## Development
+## Public beta
 
-Prefer working locally? You need Node.js and npm - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+- Free to use. Seats are capped (75 by default) so the free tiers behind it hold. When it is full the sign-up page shows an "Ask for a seat" button.
+- Each person gets 10 reel lookups a day, 30 across everyone. The same reel link is cached, so repeats cost nothing.
+- Browser errors are logged to the project's Supabase and to Vercel logs. There is a Beta pill on every page that opens a prefilled bug report.
+- Session replay (PostHog) is off unless the maintainer sets a key. If it is on, inputs are masked and the sign-in page says so.
+
+Found a bug or a wrong place? [Open an issue](https://github.com/bhavya-gx/unreel/issues/new/choose).
+
+## How it works
+
+| Step | Service | Key needed |
+|---|---|---|
+| Read the reel page | Firecrawl (falls back to YouTube and TikTok oEmbed) | `FIRECRAWL_API_KEY` |
+| Work out the venue | Gemini Flash | `GEMINI_API_KEY` |
+| Resolve it to a pin | Google Places, or OpenStreetMap Nominatim when no server key | optional `GOOGLE_MAPS_API_KEY` |
+| Drive times from your address | Google Routes, or OSRM when no server key | optional `GOOGLE_MAPS_API_KEY` |
+| The map itself | Google Maps JavaScript API | `VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY` |
+| Auth, data, photos | Supabase | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` |
+
+## Run it locally
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+git clone https://github.com/bhavya-gx/unreel
+cd unreel
+npm install
+cp .env.example .env   # fill in the keys
 npm run dev
 ```
 
-## Built with
+Node 24 or newer. `npm run typecheck` and `npm run build` before a PR.
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+## Your own deployment
+
+1. Create a Supabase project. In the SQL editor, run every file in `supabase/migrations/` in name order. The last one (`20261130000000_public_beta.sql`) adds the seat cap, the daily caps, the reel cache and the error log.
+2. Create a Google Maps JavaScript API key (browser key) and restrict it to your domain.
+3. Get a Firecrawl key and a Gemini key. Both have free tiers.
+4. Deploy to Vercel: import the repo, framework "Other", add the env vars from `.env.example`. The build detects Vercel on its own.
+
+Change the caps any time in the `beta_settings` table: `seat_cap`, `reel_daily_cap_user`, `reel_daily_cap_global`.
+
+## What it costs to run
+
+Nothing at beta size. Free allowances, per month: Supabase 50K monthly users, Vercel Hobby plenty, Google Maps 10K map loads, Firecrawl 1,000 scrapes (one per new reel), Gemini free tier. With 75 seats and the daily caps the binding limit is Firecrawl, and the cache makes repeats free. Set a daily quota cap on the Google key in Cloud Console so a traffic spike cannot bill you.
+
+## Project layout
+
+- `src/routes/` pages: landing, `/auth`, `/map` (yours), `/m/:shareId` (shared maps)
+- `src/lib/reels.functions.ts` reel to place, with caps and cache
+- `src/lib/geo.server.ts` search, geocoding and drive times, Google or OpenStreetMap
+- `src/lib/beta.functions.ts` seat status and client error reporting
+- `src/components/BetaBar.tsx` the Beta pill, error listener, analytics hooks
+- `supabase/migrations/` the whole schema
+
+## License
+
+MIT. See `LICENSE`.

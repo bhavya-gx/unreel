@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-BkSabwWG.js";var t=e(),n=({error:e})=>(0,t.jsxs)(`div`,{className:`mx-auto max-w-md p-8 text-center`,role:`alert`,children:[(0,t.jsx)(`h1`,{className:`text-lg font-semibold text-ink`,children:`Couldn't load the map`}),(0,t.jsx)(`p`,{className:`mt-2 text-sm text-muted-foreground`,children:e.message})]});export{n as errorComponent};

@@ -1,3 +1,4 @@
+import { BetaBar } from "@/components/BetaBar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -77,13 +78,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "SF 📍" },
-      { name: "description", content: "A fact-checked San Francisco map of verified places worth your time." },
-      { property: "og:site_name", content: "SF 📍" },
+      { title: "Unreel" },
+      { name: "description", content: "Paste a reel link, we pin the place to your map. Reel saved, place found, friends invited." },
+      { property: "og:site_name", content: "Unreel" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "theme-color", content: "#FF2D78" },
-      { name: "apple-mobile-web-app-title", content: "SF 📍" },
+      { name: "apple-mobile-web-app-title", content: "Unreel" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -125,8 +126,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      {/* Required: nested routes render here. Removing <Outlet />
+      <BetaBar /> breaks all child routes. */}
       <Outlet />
+      <BetaBar />
     </QueryClientProvider>
   );
 }

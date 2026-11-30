@@ -11,13 +11,13 @@ const caliQuery = queryOptions({ queryKey: ["cali"], queryFn: () => getCaliData(
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "SF 📍 - Build and share your own map of San Francisco" },
+      { title: "Unreel - Save places from reels to your own map" },
       {
         name: "description",
         content:
           "Save your favourite places, add your addresses, ratings, photos and reels, then share your San Francisco map with friends in one tap.",
       },
-      { property: "og:title", content: "SF 📍 - Build and share your own map" },
+      { property: "og:title", content: "Unreel - Save places from reels to your own map" },
       {
         property: "og:description",
         content: "Add places, addresses, ratings, photos and reels, then share your map with friends.",
@@ -58,7 +58,7 @@ function LandingPage() {
   return (
     <main className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
-        <span className="mr-auto text-lg font-bold text-ink">SF 📍</span>
+        <span className="mr-auto flex items-center gap-2 text-lg font-bold text-ink">Unreel<span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Public beta</span></span>
         <Link
           to={session ? "/map" : "/auth"}
           className="grid min-h-11 place-items-center rounded-full bg-ink px-4 text-sm font-semibold text-background"
@@ -69,11 +69,12 @@ function LandingPage() {
 
       <section className="px-4 pt-8 pb-4 text-center">
         <h1 className="mx-auto max-w-2xl text-3xl font-bold text-ink sm:text-4xl">
-          Build your own map of the places you love
+          Save places from reels to your own map
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">
-          Add your addresses and favourite spots, rate them, keep your photos and reels in one place, and share the whole
-          map with a friend in one tap. Start empty or with our San Francisco picks below.
+          That reel you saved? Paste the Instagram, TikTok or YouTube link and we pin the place on your map with the reel
+          attached. Rate it, add photos, share the whole map with a friend in one tap. Start empty or with our San
+          Francisco picks below.
         </p>
         <Link
           to={session ? "/map" : "/auth"}

@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import GoogleMapView from "@/components/GoogleMapView";
 import { AddPlaceBar } from "@/components/AddPlaceBar";
+import { AddFromReel } from "@/components/AddFromReel";
 import { UserPlaceSheet } from "@/components/UserPlaceSheet";
 import { HomeBases } from "@/components/HomeBases";
 import { signOut } from "@/lib/auth";
@@ -24,9 +25,9 @@ import {
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({
     meta: [
-      { title: "My map - SF 📍" },
+      { title: "My map - Unreel" },
       { name: "description", content: "Your own map: add places, rate them, keep photos and reels, and share it with friends." },
-      { property: "og:title", content: "My map - SF 📍" },
+      { property: "og:title", content: "My map - Unreel" },
       { property: "og:description", content: "Add places, rate them, keep photos and reels, share with friends." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -94,7 +95,7 @@ function MyMapPage() {
   return (
     <main className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
-        <h1 className="mr-auto text-lg font-bold text-ink">{map?.title ?? "SF 📍"}</h1>
+        <h1 className="mr-auto text-lg font-bold text-ink">{map?.title ?? "Unreel"}</h1>
         <Link to="/" className="grid min-h-11 place-items-center rounded-full border border-border px-4 text-sm font-semibold text-ink">
           Explore
         </Link>
@@ -127,6 +128,7 @@ function MyMapPage() {
 
         <div className="grid min-w-0 content-start gap-3">
           {map && <AddPlaceBar mapId={map.id} onAdded={reload} />}
+          {map && <AddFromReel mapId={map.id} onAdded={reload} />}
           <HomeBases bases={bases} onChanged={reload} />
 
           <div className="flex gap-2 overflow-x-auto pb-1">

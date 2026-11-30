@@ -4,6 +4,11 @@ export const Route = createFileRoute("/api/public/hooks/refresh-events")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // Public URL, paid work behind it: require the shared secret set in REFRESH_HOOK_SECRET.
+        const secret = process.env["REFRESH_HOOK_SECRET"];
+        if (!secret || request.headers.get("x-hook-secret") !== secret) {
+          return Response.json({ success: false, error: "Forbidden" }, { status: 403 });
+        }
         const { runIngest } = await import("@/lib/events.ingest.server");
         let trigger = "cron";
         try {

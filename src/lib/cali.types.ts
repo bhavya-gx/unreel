@@ -30,8 +30,6 @@ export interface Place {
   verdict: Verdict;
   note: string | null;
   price: string | null;
-  drive_usf: string | null;
-  drive_dia: string | null;
 }
 
 export interface DayTrip {

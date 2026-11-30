@@ -7,9 +7,9 @@ import { categoryColor, reelEmbedUrl, type PlaceReel, type UserPlace } from "@/l
 export const Route = createFileRoute("/m/$shareId")({
   head: () => ({
     meta: [
-      { title: "A shared map - SF 📍" },
+      { title: "A shared map - Unreel" },
       { name: "description", content: "Someone shared their map of favourite places, ratings and reels with you." },
-      { property: "og:title", content: "A shared map - SF 📍" },
+      { property: "og:title", content: "A shared map - Unreel" },
       { property: "og:description", content: "Favourite places, ratings and reels, shared." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -1,25 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-
-const GATEWAY = "https://connector-gateway.lovable.dev/google_maps";
-
-function gatewayHeaders(extra: Record<string, string> = {}) {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const mapsKey = process.env["GOOGLE_MAPS_API_KEY"];
-  if (!lovableKey || !mapsKey) throw new Error("Google Maps is not connected yet.");
-  return {
-    Authorization: `Bearer ${lovableKey}`,
-    "X-Connection-Api-Key": mapsKey,
-    ...extra,
-  };
-}
-
-async function readError(res: Response) {
-  const body = await res.text();
-  if (res.status === 403) {
-    throw new Error(`Google Maps denied the request (403). ${body.slice(0, 200)}`);
-  }
-  throw new Error(`Google Maps request failed [${res.status}]: ${body.slice(0, 300)}`);
-}
+import { driveMinutes, geocodeOne, geoProvider, searchPlaces } from "@/lib/geo.server";
 
 export interface PlaceHit {
   id: string;
@@ -36,34 +16,7 @@ export const searchAddresses = createServerFn({ method: "POST" })
     if (query.length < 3) throw new Error("Type at least 3 characters");
     return { query };
   })
-  .handler(async ({ data }): Promise<PlaceHit[]> => {
-    const res = await fetch(`${GATEWAY}/places/v1/places:searchText`, {
-      method: "POST",
-      headers: gatewayHeaders({
-        "Content-Type": "application/json",
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location",
-      }),
-      body: JSON.stringify({ textQuery: data.query, maxResultCount: 6 }),
-    });
-    if (!res.ok) await readError(res);
-    const json = (await res.json()) as {
-      places?: {
-        id: string;
-        displayName?: { text?: string };
-        formattedAddress?: string;
-        location?: { latitude: number; longitude: number };
-      }[];
-    };
-    return (json.places ?? [])
-      .filter((p) => p.location)
-      .map((p) => ({
-        id: p.id,
-        name: p.displayName?.text ?? p.formattedAddress ?? "Unnamed place",
-        address: p.formattedAddress ?? "",
-        lat: p.location!.latitude,
-        lon: p.location!.longitude,
-      }));
-  });
+  .handler(async ({ data }): Promise<PlaceHit[]> => searchPlaces(data.query, 6));
 
 /** Plain geocoding, used for bulk paste-in of addresses. */
 export const geocodeAddresses = createServerFn({ method: "POST" })
@@ -78,23 +31,8 @@ export const geocodeAddresses = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const out: { input: string; name: string; address: string; lat: number; lon: number }[] = [];
     for (const address of data.addresses) {
-      const res = await fetch(`${GATEWAY}/maps/api/geocode/json?address=${encodeURIComponent(address)}`, {
-        headers: gatewayHeaders(),
-      });
-      if (!res.ok) await readError(res);
-      const json = (await res.json()) as {
-        results?: { formatted_address: string; geometry: { location: { lat: number; lng: number } } }[];
-      };
-      const hit = json.results?.[0];
-      if (hit) {
-        out.push({
-          input: address,
-          name: address,
-          address: hit.formatted_address,
-          lat: hit.geometry.location.lat,
-          lon: hit.geometry.location.lng,
-        });
-      }
+      const hit = await geocodeOne(address);
+      if (hit) out.push({ input: address, name: address, address: hit.address, lat: hit.lat, lon: hit.lon });
     }
     return out;
   });
@@ -108,34 +46,7 @@ export const driveTimes = createServerFn({ method: "POST" })
       return { origin: input.origin, destinations };
     },
   )
-  .handler(async ({ data }): Promise<(number | null)[]> => {
-    const res = await fetch(`${GATEWAY}/routes/distanceMatrix/v2:computeRouteMatrix`, {
-      method: "POST",
-      headers: gatewayHeaders({
-        "Content-Type": "application/json",
-        "X-Goog-FieldMask": "originIndex,destinationIndex,duration,condition",
-      }),
-      body: JSON.stringify({
-        origins: [
-          { waypoint: { location: { latLng: { latitude: data.origin.lat, longitude: data.origin.lon } } } },
-        ],
-        destinations: data.destinations.map((d) => ({
-          waypoint: { location: { latLng: { latitude: d.lat, longitude: d.lon } } },
-        })),
-        travelMode: "DRIVE",
-      }),
-    });
-    if (!res.ok) await readError(res);
-    const rows = (await res.json()) as {
-      destinationIndex: number;
-      duration?: string;
-      condition?: string;
-    }[];
-    const out: (number | null)[] = data.destinations.map(() => null);
-    for (const row of rows) {
-      if (row.condition && row.condition !== "ROUTE_EXISTS") continue;
-      const seconds = Number(String(row.duration ?? "").replace("s", ""));
-      if (Number.isFinite(seconds)) out[row.destinationIndex] = Math.max(1, Math.round(seconds / 60));
-    }
-    return out;
-  });
+  .handler(async ({ data }): Promise<(number | null)[]> => driveMinutes(data.origin, data.destinations));
+
+/** Which geocoder the server is using, for the README badge and debugging. */
+export const mapProvider = createServerFn({ method: "GET" }).handler(async () => geoProvider());
