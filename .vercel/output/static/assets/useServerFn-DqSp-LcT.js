@@ -1,1 +1,0 @@
-import{r as e}from"./jsx-runtime-BkSabwWG.js";import{d as t,n,q as r}from"./useStore-CQ6eTA56.js";var i=e(r(),1);function a(e){let r=n();return i.useCallback(async(...n)=>{try{let r=await e(...n);if(t(r))throw r;return r}catch(e){if(t(e))return e.options._fromLocation=r.stores.location.get(),r.navigate(r.resolveRedirect(e).options);throw e}},[r,e])}export{a as t};
