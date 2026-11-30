@@ -11,7 +11,7 @@ export interface PlaceHit {
 
 /** Address / business search used by the "add a place" box. */
 export const searchAddresses = createServerFn({ method: "POST" })
-  .inputValidator((input: { query: string }) => {
+  .validator((input: { query: string }) => {
     const query = String(input?.query ?? "").trim().slice(0, 200);
     if (query.length < 3) throw new Error("Type at least 3 characters");
     return { query };
@@ -20,7 +20,7 @@ export const searchAddresses = createServerFn({ method: "POST" })
 
 /** Plain geocoding, used for bulk paste-in of addresses. */
 export const geocodeAddresses = createServerFn({ method: "POST" })
-  .inputValidator((input: { addresses: string[] }) => {
+  .validator((input: { addresses: string[] }) => {
     const addresses = (input?.addresses ?? [])
       .map((a) => String(a).trim())
       .filter(Boolean)
@@ -39,7 +39,7 @@ export const geocodeAddresses = createServerFn({ method: "POST" })
 
 /** Real driving times from one origin to many destinations, in minutes. */
 export const driveTimes = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (input: { origin: { lat: number; lon: number }; destinations: { lat: number; lon: number }[] }) => {
       const destinations = (input?.destinations ?? []).slice(0, 25);
       if (!input?.origin || !destinations.length) throw new Error("Origin and destinations are required");

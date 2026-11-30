@@ -193,7 +193,7 @@ async function writeCache(db: Db, key: string, userId: string, result: CachedGue
 /** Reads a reel link, works out the venue it shows, and resolves it to a pin. */
 export const resolveReelPlace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { url: string; cityHint?: string }) => {
+  .validator((input: { url: string; cityHint?: string }) => {
     const url = String(input?.url ?? "").trim();
     if (!/^https?:\/\//i.test(url)) throw new Error("Paste a full link starting with https://");
     return { url: url.slice(0, 500), cityHint: String(input?.cityHint ?? "San Francisco").slice(0, 80) };

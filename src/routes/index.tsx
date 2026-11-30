@@ -33,10 +33,10 @@ export const Route = createFileRoute("/")({
   loader: ({ context }) => {
     context.queryClient.ensureQueryData(caliQuery);
   },
-  errorComponent: ({ error }) => (
+  errorComponent: ({ error }: { error: unknown }) => (
     <div className="mx-auto max-w-md p-8 text-center" role="alert">
       <h1 className="text-lg font-semibold text-ink">Couldn't load the map</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{(error instanceof Error ? error.message : String(error))}</p>
     </div>
   ),
   notFoundComponent: () => <div className="p-8 text-center text-muted-foreground">Nothing here.</div>,
@@ -58,7 +58,7 @@ function LandingPage() {
   return (
     <main className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
-        <span className="mr-auto flex items-center gap-2 text-lg font-bold text-ink">Unreel<span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Public beta</span></span>
+        <span className="mr-auto flex items-center gap-2 text-lg font-bold text-ink">Unreel<span className="whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Public beta</span></span>
         <Link
           to={session ? "/map" : "/auth"}
           className="grid min-h-11 place-items-center rounded-full bg-ink px-4 text-sm font-semibold text-background"

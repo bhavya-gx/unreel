@@ -36,7 +36,7 @@ export const betaStatus = createServerFn({ method: "GET" }).handler(async (): Pr
 
 /** Browser errors land in Vercel logs always, and in public.client_errors once the SQL is applied. */
 export const reportClientError = createServerFn({ method: "POST" })
-  .inputValidator((input: { message: string; stack?: string; path?: string; userAgent?: string }) => ({
+  .validator((input: { message: string; stack?: string; path?: string; userAgent?: string }) => ({
     message: String(input?.message ?? "").slice(0, 500),
     stack: String(input?.stack ?? "").slice(0, 4000),
     path: String(input?.path ?? "").slice(0, 300),
