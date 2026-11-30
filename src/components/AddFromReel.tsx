@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { resolveReelPlace, type ReelPlaceGuess } from "@/lib/reels.functions";
 import { searchAddresses } from "@/lib/maps.functions";
 import { addPlace, addReel } from "@/lib/user-map";
+import { track } from "@/lib/track";
+import { sendFeedback } from "@/components/FeedbackWidget";
 
 export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => void }) {
   const resolve = useServerFn(resolveReelPlace);
@@ -31,10 +33,12 @@ export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => 
     try {
       const g = await resolve({ data: { url: url.trim() } });
       setGuess(g);
+      track("reel_lookup", { found: !!(g.place || g.venue), host: (url.match(/https?:\/\/([^/]+)/i)?.[1] ?? "").slice(0, 60) });
       setName(g.place?.name ?? g.venue ?? "");
       setAddress(g.place?.address ?? "");
       setCoords(g.place ? { lat: g.place.lat, lon: g.place.lon } : null);
     } catch (e) {
+      track("reel_lookup_failed");
       toast.error(e instanceof Error ? e.message : "Could not read that link");
     } finally {
       setBusy(false);
@@ -72,7 +76,13 @@ export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => 
         category: guess.category,
       });
       await addReel(place.id, guess.url, guess.caption ?? undefined);
-      toast.success(`${name.trim()} added with the reel`);
+      track("place_saved", { from: "reel" });
+      toast.success(`${name.trim()} added with the reel`, {
+        description: "Did we find the right spot?",
+        duration: 9000,
+        action: { label: "Yes", onClick: () => void sendFeedback({ kind: "right_place", rating: 5, context: { place: name.trim() } }).catch(() => undefined) },
+        cancel: { label: "No", onClick: () => void sendFeedback({ kind: "wrong_place", rating: 1, context: { place: name.trim(), url: guess.url } }).catch(() => undefined) },
+      });
       reset();
       onAdded();
     } catch (e) {

@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/public/hooks/daily-digest", "schedule": "0 15 * * *" }]
+}

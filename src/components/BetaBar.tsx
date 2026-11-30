@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { reportClientError } from "@/lib/beta.functions";
+import { useSession } from "@/lib/auth";
+import { FeedbackButton } from "@/components/FeedbackWidget";
 
 const ISSUES_URL = (import.meta.env["VITE_ISSUES_URL"] as string | undefined) || "https://github.com/bhavya-gx/unreel/issues/new";
 const MAX_REPORTS_PER_PAGE = 5;
@@ -23,7 +25,7 @@ function issueLink() {
 
 declare global {
   interface Window {
-    posthog?: { init: (key: string, opts: Record<string, unknown>) => void };
+    posthog?: { init: (key: string, opts: Record<string, unknown>) => void; capture?: (name: string, props?: Record<string, unknown>) => void };
   }
 }
 
@@ -31,6 +33,7 @@ declare global {
 export function BetaBar() {
   // Built after mount: the link includes the page URL and browser, which the server cannot know.
   const [href, setHref] = useState(ISSUES_URL);
+  const { session } = useSession();
   useEffect(() => {
     setHref(issueLink());
     let sent = 0;
@@ -82,15 +85,5 @@ export function BetaBar() {
     };
   }, []);
 
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="fixed right-3 bottom-3 z-40 inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card/95 px-3 text-xs font-semibold text-ink shadow-sm backdrop-blur"
-    >
-      <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] tracking-wide text-background uppercase">Beta</span>
-      Report a bug
-    </a>
-  );
+  return <FeedbackButton signedIn={!!session} issuesUrl={href} />;
 }

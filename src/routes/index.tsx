@@ -5,6 +5,7 @@ import { getCaliData } from "@/lib/cali.functions";
 import { verdictMeta } from "@/lib/cali.types";
 import MapView from "@/components/MapView";
 import { useSession } from "@/lib/auth";
+import { IntroSplash } from "@/components/IntroSplash";
 
 const caliQuery = queryOptions({ queryKey: ["cali"], queryFn: () => getCaliData() });
 
@@ -48,6 +49,8 @@ function LandingPage() {
   const { session } = useSession();
   const [cat, setCat] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [entered, setEntered] = useState(false);
 
   const colors = useMemo(
     () => Object.fromEntries(data.categories.map((c) => [c.key, c.color])),
@@ -57,6 +60,7 @@ function LandingPage() {
 
   return (
     <main className="min-h-screen bg-background">
+      <IntroSplash mapReady={mapReady} onEnter={() => setEntered(true)} />
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
         <span className="mr-auto flex items-center gap-2 text-lg font-bold text-ink">Unreel<span className="whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Public beta</span></span>
         <Link
@@ -97,6 +101,8 @@ function LandingPage() {
             }))}
             selectedId={selectedId}
             onSelect={setSelectedId}
+            onReady={() => setMapReady(true)}
+            flyIn={entered}
           />
         </div>
 

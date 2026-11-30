@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as DemoEventsRouteImport } from './routes/demo.events'
 import { Route as MShareIdRouteImport } from './routes/m.$shareId'
+import { Route as ApiPublicHooksDailyDigestRouteImport } from './routes/api/public/hooks/daily-digest'
 import { Route as ApiPublicHooksRefreshEventsRouteImport } from './routes/api/public/hooks/refresh-events'
 
 const IndexRoute = IndexRouteImport.update({
@@ -46,6 +47,12 @@ const MShareIdRoute = MShareIdRouteImport.update({
   path: '/m/$shareId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksDailyDigestRoute =
+  ApiPublicHooksDailyDigestRouteImport.update({
+    id: '/api/public/hooks/daily-digest',
+    path: '/api/public/hooks/daily-digest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshEventsRoute =
   ApiPublicHooksRefreshEventsRouteImport.update({
     id: '/api/public/hooks/refresh-events',
@@ -59,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/map': typeof AuthenticatedMapRoute
   '/demo/events': typeof DemoEventsRoute
   '/m/$shareId': typeof MShareIdRoute
+  '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/refresh-events': typeof ApiPublicHooksRefreshEventsRoute
 }
 export interface FileRoutesByTo {
@@ -67,6 +75,7 @@ export interface FileRoutesByTo {
   '/map': typeof AuthenticatedMapRoute
   '/demo/events': typeof DemoEventsRoute
   '/m/$shareId': typeof MShareIdRoute
+  '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/refresh-events': typeof ApiPublicHooksRefreshEventsRoute
 }
 export interface FileRoutesById {
@@ -77,6 +86,7 @@ export interface FileRoutesById {
   '/_authenticated/map': typeof AuthenticatedMapRoute
   '/demo/events': typeof DemoEventsRoute
   '/m/$shareId': typeof MShareIdRoute
+  '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/refresh-events': typeof ApiPublicHooksRefreshEventsRoute
 }
 export interface FileRouteTypes {
@@ -87,6 +97,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/demo/events'
     | '/m/$shareId'
+    | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/refresh-events'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -95,6 +106,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/demo/events'
     | '/m/$shareId'
+    | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/refresh-events'
   id:
     | '__root__'
@@ -104,6 +116,7 @@ export interface FileRouteTypes {
     | '/_authenticated/map'
     | '/demo/events'
     | '/m/$shareId'
+    | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/refresh-events'
   fileRoutesById: FileRoutesById
 }
@@ -113,6 +126,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DemoEventsRoute: typeof DemoEventsRoute
   MShareIdRoute: typeof MShareIdRoute
+  ApiPublicHooksDailyDigestRoute: typeof ApiPublicHooksDailyDigestRoute
   ApiPublicHooksRefreshEventsRoute: typeof ApiPublicHooksRefreshEventsRoute
 }
 
@@ -160,6 +174,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MShareIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/daily-digest': {
+      id: '/api/public/hooks/daily-digest'
+      path: '/api/public/hooks/daily-digest'
+      fullPath: '/api/public/hooks/daily-digest'
+      preLoaderRoute: typeof ApiPublicHooksDailyDigestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-events': {
       id: '/api/public/hooks/refresh-events'
       path: '/api/public/hooks/refresh-events'
@@ -187,6 +208,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DemoEventsRoute: DemoEventsRoute,
   MShareIdRoute: MShareIdRoute,
+  ApiPublicHooksDailyDigestRoute: ApiPublicHooksDailyDigestRoute,
   ApiPublicHooksRefreshEventsRoute: ApiPublicHooksRefreshEventsRoute,
 }
 export const routeTree = rootRouteImport

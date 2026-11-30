@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      beta_feedback: {
+        Row: { id: number; created_at: string; user_id: string | null; kind: string; rating: number | null; message: string | null; path: string | null; context: Json; user_agent: string | null }
+        Insert: { id?: number; created_at?: string; user_id?: string | null; kind?: string; rating?: number | null; message?: string | null; path?: string | null; context?: Json; user_agent?: string | null }
+        Update: { id?: number; created_at?: string; user_id?: string | null; kind?: string; rating?: number | null; message?: string | null; path?: string | null; context?: Json; user_agent?: string | null }
+        Relationships: []
+      }
       anchors: {
         Row: {
           address: string
@@ -903,6 +909,7 @@ export type Database = {
     Functions: {
       claim_legacy_content: { Args: never; Returns: Json }
       import_starter_pack: { Args: never; Returns: number }
+      log_event: { Args: { p_name: string; p_props?: Json }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
