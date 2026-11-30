@@ -37,3 +37,6 @@ dist-ssr
 # Vercel link + build output
 .vercel
 .env*
+
+# Supabase CLI scratch
+supabase/.temp
