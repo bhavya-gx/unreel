@@ -25,7 +25,7 @@ Found a bug or a wrong place? [Open an issue](https://github.com/bhavya-gx/unree
 | Work out the venue | Gemini Flash | `GEMINI_API_KEY` |
 | Resolve it to a pin | Google Places, or OpenStreetMap Nominatim when no server key | optional `GOOGLE_MAPS_API_KEY` |
 | Drive times from your address | Google Routes, or OSRM when no server key | optional `GOOGLE_MAPS_API_KEY` |
-| The map itself | Google Maps JavaScript API | `VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY` |
+| The map itself | MapLibre + OpenFreeMap (free, no key) or Google Maps JS | optional `VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY`, `VITE_MAP_PROVIDER` |
 | Auth, data, photos | Supabase | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` |
 
 ## Run it locally
@@ -43,7 +43,7 @@ Node 24 or newer. `npm run typecheck` and `npm run build` before a PR.
 ## Your own deployment
 
 1. Create a Supabase project. In the SQL editor, run every file in `supabase/migrations/` in name order. The last one (`20261130000000_public_beta.sql`) adds the seat cap, the daily caps, the reel cache and the error log.
-2. Create a Google Maps JavaScript API key (browser key) and restrict it to your domain.
+2. Optional: a Google Maps JavaScript API key (browser key) allowed for your domain, with `VITE_MAP_PROVIDER=google`. Leave it out and the map is OpenFreeMap, free.
 3. Get a Firecrawl key and a Gemini key. Both have free tiers.
 4. Deploy to Vercel: import the repo, framework "Other", add the env vars from `.env.example`. The build detects Vercel on its own.
 
@@ -51,7 +51,7 @@ Change the caps any time in the `beta_settings` table: `seat_cap`, `reel_daily_c
 
 ## What it costs to run
 
-Nothing at beta size. Free allowances, per month: Supabase 50K monthly users, Vercel Hobby plenty, Google Maps 10K map loads, Firecrawl 1,000 scrapes (one per new reel), Gemini free tier. With 75 seats and the daily caps the binding limit is Firecrawl, and the cache makes repeats free. Set a daily quota cap on the Google key in Cloud Console so a traffic spike cannot bill you.
+Nothing at beta size. Free allowances, per month: Supabase 50K monthly users, Vercel Hobby plenty, the OpenFreeMap map and OpenStreetMap geocoding are free, Firecrawl 1,000 scrapes (one per new reel), Gemini free tier. With 75 seats and the daily caps the binding limit is Firecrawl, and the cache makes repeats free. If you switch the map to Google, set a daily quota cap on the key in Cloud Console so a traffic spike cannot bill you.
 
 ## Project layout
 

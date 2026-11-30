@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { reportClientError } from "@/lib/beta.functions";
 
 const ISSUES_URL = (import.meta.env["VITE_ISSUES_URL"] as string | undefined) || "https://github.com/bhavya-gx/unreel/issues/new";
@@ -29,7 +29,10 @@ declare global {
 
 /** Beta pill with a bug link, plus the quiet plumbing: error reporting, Vercel analytics, optional PostHog replay. */
 export function BetaBar() {
+  // Built after mount: the link includes the page URL and browser, which the server cannot know.
+  const [href, setHref] = useState(ISSUES_URL);
   useEffect(() => {
+    setHref(issueLink());
     let sent = 0;
     const report = (message: string, stack?: string) => {
       if (sent >= MAX_REPORTS_PER_PAGE || !message) return;
@@ -81,7 +84,7 @@ export function BetaBar() {
 
   return (
     <a
-      href={issueLink()}
+      href={href}
       target="_blank"
       rel="noreferrer"
       className="fixed right-3 bottom-3 z-40 inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card/95 px-3 text-xs font-semibold text-ink shadow-sm backdrop-blur"

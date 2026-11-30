@@ -4,6 +4,7 @@ let loading: Promise<typeof google.maps> | null = null;
 declare global {
   interface Window {
     __sfMapReady?: () => void;
+    gm_authFailure?: () => void;
   }
 }
 

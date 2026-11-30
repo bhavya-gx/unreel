@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import GoogleMapView from "@/components/GoogleMapView";
+import MapView from "@/components/MapView";
 import { AddPlaceBar } from "@/components/AddPlaceBar";
 import { AddFromReel } from "@/components/AddFromReel";
 import { UserPlaceSheet } from "@/components/UserPlaceSheet";
@@ -109,7 +109,7 @@ function MyMapPage() {
 
       <div className="grid min-w-0 gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="h-[45dvh] overflow-hidden rounded-3xl border border-border xl:sticky xl:top-20 xl:h-[calc(100dvh-6.5rem)]">
-          <GoogleMapView
+          <MapView
             pins={shown
               .filter((p) => p.lat != null && p.lon != null)
               .map((p) => ({

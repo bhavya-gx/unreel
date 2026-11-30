@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import GoogleMapView from "@/components/GoogleMapView";
+import MapView from "@/components/MapView";
 import { supabase } from "@/integrations/supabase/client";
 import { categoryColor, reelEmbedUrl, type PlaceReel, type UserPlace } from "@/lib/user-map";
 
@@ -74,7 +74,7 @@ function SharedMapPage() {
 
       <div className="grid min-w-0 gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="h-[45dvh] overflow-hidden rounded-3xl border border-border xl:sticky xl:top-20 xl:h-[calc(100dvh-6.5rem)]">
-          <GoogleMapView
+          <MapView
             pins={places
               .filter((p) => p.lat != null && p.lon != null)
               .map((p) => ({

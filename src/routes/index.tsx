@@ -3,7 +3,7 @@ import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { getCaliData } from "@/lib/cali.functions";
 import { verdictMeta } from "@/lib/cali.types";
-import GoogleMapView from "@/components/GoogleMapView";
+import MapView from "@/components/MapView";
 import { useSession } from "@/lib/auth";
 
 const caliQuery = queryOptions({ queryKey: ["cali"], queryFn: () => getCaliData() });
@@ -86,7 +86,7 @@ function LandingPage() {
 
       <div className="grid min-w-0 gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="h-[45dvh] overflow-hidden rounded-3xl border border-border xl:sticky xl:top-20 xl:h-[calc(100dvh-6.5rem)]">
-          <GoogleMapView
+          <MapView
             pins={places.map((p) => ({
               id: String(p.id),
               lat: p.lat,

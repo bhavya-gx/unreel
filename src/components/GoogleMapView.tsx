@@ -23,6 +23,8 @@ interface Props {
   bases?: MapBase[];
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  /** Called when the script cannot load or Google rejects the key for this origin. */
+  onFail?: () => void;
 }
 
 function pinIcon(color: string) {
@@ -32,7 +34,9 @@ function pinIcon(color: string) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
-export default function GoogleMapView({ pins, bases = [], selectedId = null, onSelect }: Props) {
+export default function GoogleMapView({ pins, bases = [], selectedId = null, onSelect, onFail }: Props) {
+  const onFailRef = useRef(onFail);
+  onFailRef.current = onFail;
   const container = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const markers = useRef<Record<string, google.maps.Marker>>({});
@@ -40,6 +44,10 @@ export default function GoogleMapView({ pins, bases = [], selectedId = null, onS
 
   useEffect(() => {
     let cancelled = false;
+    // Google reports a key or referrer problem here, after the script has loaded.
+    window.gm_authFailure = () => {
+      if (!cancelled) onFailRef.current?.();
+    };
     loadGoogleMaps()
       .then((maps) => {
         if (cancelled || !container.current || mapRef.current) return;
@@ -51,7 +59,11 @@ export default function GoogleMapView({ pins, bases = [], selectedId = null, onS
           fullscreenControl: false,
         });
       })
-      .catch((e: Error) => !cancelled && setError(e.message));
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setError(e.message);
+        onFailRef.current?.();
+      });
     return () => {
       cancelled = true;
     };
