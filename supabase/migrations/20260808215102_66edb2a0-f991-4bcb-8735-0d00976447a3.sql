@@ -1,0 +1,3 @@
+CREATE POLICY "Anyone can read place media files" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'place-media');
+CREATE POLICY "Anyone can upload place media files" ON storage.objects FOR INSERT TO anon, authenticated WITH CHECK (bucket_id = 'place-media');
+CREATE POLICY "Anyone can delete place media files" ON storage.objects FOR DELETE TO anon, authenticated USING (bucket_id = 'place-media');
