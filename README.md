@@ -42,10 +42,11 @@ Node 24 or newer. `npm run typecheck` and `npm run build` before a PR.
 
 ## Your own deployment
 
-1. Create a Supabase project. In the SQL editor, run every file in `supabase/migrations/` in name order. The last one (`20261130000000_public_beta.sql`) adds the seat cap, the daily caps, the reel cache and the error log.
-2. Optional: a Google Maps JavaScript API key (browser key) allowed for your domain, with `VITE_MAP_PROVIDER=google`. Leave it out and the map is OpenFreeMap, free.
-3. Get a Firecrawl key and a Gemini key. Both have free tiers.
-4. Deploy to Vercel: import the repo, framework "Other", add the env vars from `.env.example`. The build detects Vercel on its own.
+1. Create a Supabase project. In the SQL editor, run every file in `supabase/migrations/` in name order. The last one (`20261130000000_public_beta.sql`) adds the seat cap, the daily caps, the reel cache and the error log, and grants the sign-up trigger to the auth role (without it sign-up fails with "Database error saving new user").
+2. Supabase Authentication, Providers, Email: for a beta either turn off "Confirm email" or add your own SMTP. The built-in mailer sends about 2 emails an hour, which caps sign-ups at 2 an hour.
+3. Optional: a Google Maps JavaScript API key (browser key) allowed for your domain, with `VITE_MAP_PROVIDER=google`. Leave it out and the map is OpenFreeMap, free.
+4. Get a Firecrawl key and a Gemini key. Both have free tiers.
+5. Deploy to Vercel: import the repo, framework "Other", add the env vars from `.env.example`. The build detects Vercel on its own.
 
 Change the caps any time in the `beta_settings` table: `seat_cap`, `reel_daily_cap_user`, `reel_daily_cap_global`.
 

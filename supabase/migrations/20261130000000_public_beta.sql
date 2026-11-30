@@ -1,6 +1,11 @@
 -- Unreel public beta: privacy cleanup, seat cap, daily reel-lookup caps, shared reel cache, client error log.
 -- Safe to paste into the Supabase SQL editor as one script. Re-runnable.
 
+-- 0. Fix sign-up. Migration 20260904190710 revoked EXECUTE on handle_new_user() from PUBLIC, which also
+--    took it away from supabase_auth_admin, the role that fires the trigger. Every sign-up since then has
+--    failed with "Database error saving new user". Trigger functions on auth.users need this grant.
+GRANT EXECUTE ON FUNCTION public.handle_new_user() TO supabase_auth_admin;
+
 -- 1. Privacy. The app no longer shows origin-specific drive times, and anchors were personal addresses.
 DELETE FROM public.anchors;
 ALTER TABLE public.places DROP COLUMN IF EXISTS drive_usf;
@@ -37,6 +42,8 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+REVOKE ALL ON FUNCTION public.enforce_beta_seat_cap() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.enforce_beta_seat_cap() TO supabase_auth_admin;
 DROP TRIGGER IF EXISTS beta_seat_cap ON auth.users;
 CREATE TRIGGER beta_seat_cap BEFORE INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.enforce_beta_seat_cap();
 
