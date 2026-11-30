@@ -9,6 +9,8 @@ interface Props {
   bases?: MapBase[];
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  onReady?: () => void;
+  flyIn?: boolean;
 }
 
 const GOOGLE_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
@@ -20,6 +22,10 @@ const FORCED = import.meta.env["VITE_MAP_PROVIDER"] as string | undefined;
  */
 export default function MapView(props: Props) {
   const [provider, setProvider] = useState<"google" | "osm">(FORCED === "osm" || !GOOGLE_KEY ? "osm" : "google");
-  if (provider === "google") return <GoogleMapView {...props} onFail={() => setProvider("osm")} />;
+  if (provider === "google") {
+    const { onReady, flyIn: _flyIn, ...rest } = props;
+    void onReady;
+    return <GoogleMapView {...rest} onFail={() => setProvider("osm")} />;
+  }
   return <OsmMapView {...props} />;
 }

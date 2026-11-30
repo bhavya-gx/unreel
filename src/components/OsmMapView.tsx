@@ -11,6 +11,10 @@ interface Props {
   bases?: MapBase[];
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  /** Fires once the first tiles have drawn, so a loading screen can lift. */
+  onReady?: () => void;
+  /** Flips true to play a short fly-in from a wider view (the landing intro). */
+  flyIn?: boolean;
 }
 
 function pinElement(color: string, emoji: string, title: string) {
@@ -25,20 +29,25 @@ function pinElement(color: string, emoji: string, title: string) {
   return el;
 }
 
-export default function OsmMapView({ pins, bases = [], selectedId = null, onSelect }: Props) {
+export default function OsmMapView({ pins, bases = [], selectedId = null, onSelect, onReady, flyIn }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MlMap | null>(null);
   const markers = useRef<Record<string, Marker>>({});
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     let map: MlMap | null = null;
     // Imported here, not at module level: maplibre touches window on import and this file is server-rendered.
-    import("maplibre-gl").then((maplibregl) => {
+    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url")]).then(([maplibregl, worker]) => {
       if (cancelled || !container.current || mapRef.current) return;
+      // maplibre 6 loads its worker as a separate file that imports a sibling chunk, which Vite does not emit on its
+      // own (the map drew only its background colour). Building the worker with its imports bundled fixes that.
+      maplibregl.setWorkerUrl(worker.default);
       const created = new maplibregl.Map({
         container: container.current,
         style: STYLE_URL,
@@ -47,6 +56,8 @@ export default function OsmMapView({ pins, bases = [], selectedId = null, onSele
         attributionControl: { compact: true },
       });
       created.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      created.on("error", (e) => console.error("[map]", e.error?.message ?? e));
+      created.once("idle", () => onReadyRef.current?.());
       map = created;
       mapRef.current = created;
       setReady(true);
@@ -96,6 +107,16 @@ export default function OsmMapView({ pins, bases = [], selectedId = null, onSele
       }
     });
   }, [pins, bases, ready]);
+
+  const flew = useRef(false);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !flyIn || flew.current) return;
+    flew.current = true;
+    const z = map.getZoom();
+    map.jumpTo({ zoom: Math.max(z - 1.6, 3) });
+    map.easeTo({ zoom: z, duration: 2000 });
+  }, [flyIn, ready]);
 
   useEffect(() => {
     const map = mapRef.current;

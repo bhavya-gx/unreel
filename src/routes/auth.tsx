@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/auth";
+import { track } from "@/lib/track";
 import { betaStatus, type BetaStatus } from "@/lib/beta.functions";
 
 const ASK_FOR_SEAT_URL =
@@ -32,6 +33,7 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [consent, setConsent] = useState(false);
 
   useEffect(() => {
     if (session) navigate({ to: "/map" });
@@ -49,10 +51,20 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "up" && betaFull) throw new Error("The beta is full right now. Ask for a seat below.");
-      const fn = mode === "in" ? supabase.auth.signInWithPassword : supabase.auth.signUp;
-      const { error } = await fn.call(supabase.auth, { email, password });
-      if (error) throw error;
-      if (mode === "up") toast.success("Check your email to confirm, then sign in.");
+      if (mode === "in") {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { consent_contact: consent, source: document.referrer ? new URL(document.referrer).hostname : "direct" } },
+        });
+        if (error) throw error;
+        track("signup", { consent });
+        // With Confirm email off Supabase returns a session straight away and the redirect above takes over.
+        if (!data.session) toast.success("Check your email to confirm, then sign in.");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "That didn't work");
     } finally {
@@ -70,12 +82,6 @@ function AuthPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           {mode === "in" ? "Sign in to open your map." : "Create an account to start your map."}
         </p>
-
-        {beta?.configured && beta.seatsUsed != null && beta.seatCap != null && (
-          <p className="mt-3 rounded-2xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Public beta: {beta.seatsUsed} of {beta.seatCap} seats taken.
-          </p>
-        )}
 
         {mode === "up" && betaFull ? (
           <div className="mt-5 grid gap-2">
@@ -107,6 +113,17 @@ function AuthPage() {
               autoComplete={mode === "in" ? "current-password" : "new-password"}
               className="min-h-11 rounded-full border border-border bg-background px-4 text-sm text-ink"
             />
+            {mode === "up" && (
+              <label className="flex items-start gap-2 px-1 py-1 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-0.5 size-4 accent-black"
+                />
+                <span>Email me about Unreel updates and ask for my feedback. I can opt out anytime.</span>
+              </label>
+            )}
             <button
               onClick={withEmail}
               disabled={busy || !email || !password}
@@ -125,7 +142,7 @@ function AuthPage() {
         </button>
 
         <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
-          This is an open beta. Errors and usage are logged so we can fix things. Nothing is sold or shared.
+          By continuing you join the Unreel open beta. We log usage and errors to fix things, and your email is kept so we can reach our founding testers. Nothing is sold or shared.
         </p>
       </div>
     </main>
