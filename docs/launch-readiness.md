@@ -13,7 +13,7 @@
 - Production migrations `20261202000000_launch_hardening` and `20261203000000_free_beta` applied and recorded.
 - New accounts require Google at the database trigger. Existing password accounts remain usable. Google uses basic profile/email, the app origin and the exact Supabase callback. No Resend/SMTP/digest is required.
 - Google OAuth client is published for external users. The provider is enabled in Supabase; nonce checks and email requirements remain enabled.
-- The new auth screen uses live provider configuration, handles cancellation, and offers existing password login. Password reset mail is clearly marked unavailable.
+- The new auth screen uses PKCE and live provider configuration, handles cancellation, and offers existing password login. Password reset mail is clearly marked unavailable.
 - Account deletion accepts a correct current password or a verified Google identity with OAuth authentication within five minutes. Refreshing a token does not satisfy the freshness check. Returning from Google never deletes automatically; the user must type DELETE.
 - No Google Maps, Places, Geocoding, Routes or Apify request path remains. Map rendering uses MapLibre/OpenFreeMap. Bulk event ingestion is closed.
 - Public venue search uses explicit submission, a seven-day cache, global 1.1-second spacing, 10/user/minute, 30/app/minute, 30/user/day and 300/app/day. No private-address or bulk queries. Attribution and provider policy are linked.
