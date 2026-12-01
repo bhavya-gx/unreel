@@ -1,3 +1,4 @@
+import { freeProviderKey } from "@/lib/free-tier.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -81,6 +82,25 @@ export const resolveReelPlace = createServerFn({ method: "POST" })
     const validated = cacheSchema.safeParse(cached?.result);
     if (validated.success)
       return { ...validated.data, url: data.link.url, cached: true, remaining: null };
+    const key = freeProviderKey("gemini");
+    const firecrawl = freeProviderKey("firecrawl");
+    if (!key || (data.link.provider === "instagram" && !firecrawl))
+      return {
+        url: data.link.url,
+        caption: null,
+        venue: null,
+        place: null,
+        category: "other",
+        emoji: "📍",
+        cached: false,
+        remaining: null,
+        notice:
+          "Automatic matching is paused. Search for the venue below to save it with this reel.",
+      };
+    // At most one new provider workflow per 90-second window, three/user and fifteen/app daily.
+    // Failed attempts also count. No automatic retry or paid fallback.
+    await requestBudget("free-reel-minute", context.userId, 1, 1, 90);
+    await requestBudget("free-reel-day", context.userId, 3, 15, 86400);
     const { data: quota, error } = await (context.supabase as any).rpc("consume_reel_lookup");
     if (error || !quota)
       throw new Error("Lookups are temporarily unavailable. Please try again later.");
@@ -92,7 +112,6 @@ export const resolveReelPlace = createServerFn({ method: "POST" })
       );
 
     let text: string | null = null;
-    const firecrawl = process.env["FIRECRAWL_API_KEY"];
     if (firecrawl) {
       try {
         const response = await vendorFetch(
@@ -104,6 +123,7 @@ export const resolveReelPlace = createServerFn({ method: "POST" })
               url: data.link.url,
               formats: ["markdown"],
               onlyMainContent: true,
+              proxy: "basic",
               waitFor: 1500,
             }),
           },
@@ -153,7 +173,6 @@ export const resolveReelPlace = createServerFn({ method: "POST" })
       cached: false,
       remaining: quota.remaining,
     };
-    const key = process.env["GEMINI_API_KEY"];
     if (!text)
       return {
         ...empty,

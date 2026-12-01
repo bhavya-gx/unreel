@@ -1,31 +1,36 @@
-# Launch readiness — 2026-12-01
+# Launch readiness — free beta, 2026-12-01
 
-## Applied and verified
+## Verified service plans
 
-- Production migration `20261202000000_launch_hardening` applied and recorded in migration history. A private local application-data export was taken beforehand.
-- Production server credential configured in Vercel. Anonymous table access, cross-account parent writes, shared-map private fields, cache poisoning and upload ownership were tested against the live database with disposable accounts.
-- Eight database/security tests pass. Production build and TypeScript checks pass. Production dependency audit reports no vulnerabilities.
-- Auth minimum password length set to 12, secure password change enabled, and sign-in/signup and token-verification limits set to 10 requests per five minutes per IP.
-- Email confirmation enabled. Site URL and exact auth/reset redirects point to `https://tryunreel.vercel.app`.
-- Manual venue search, confirmed pin/reel save, private map rendering and account JSON export verified in the deployed app.
-- Automatic import tested with a public Instagram post: Q Specialty Coffee, 3490 California St, San Francisco. Provider response time exceeded the original short timeout; the bounded timeout and output budget were corrected, and a clear manual fallback remains available.
-- Optional digest removed. The daily authenticated cron only prunes operational data; it sends no email or webhook.
-- Published app API checks pass: anonymous export rejected, authenticated export complete, wrong-password deletion rejected, correct-password deletion removes the account and uploads, and the deleted session is immediately rejected.
+- Vercel team `b-97da`: Hobby, active, no payment method, AI auto-reload off.
+- Supabase organization Bi Labs: Free. No paid backups or add-ons enabled.
+- Gemini key in project `gen-lang-client-0940554431`: Free tier. Google Cloud's linked-account page confirms “This project has no billing account.” A bounded Gemini 3.6 Flash request returned HTTP 200. No billing account/card was added or changed.
+- Firecrawl personal team owned by `4goelbhavya@gmail.com`: Free, 1,000 credits/month, no payment method, Smart Upgrade off. A basic-proxy Instagram page request returned HTTP 200.
+- Production Vercel environment now uses these verified keys with both free-tier verification gates enabled. Keys are server-only. Application limits cannot protect an account someone later upgrades; do not enable billing, Smart Upgrade, auto-recharge or paid fallback.
 
-## Current registration gate
+## App and database controls
 
-New signup is paused in Supabase and `beta_settings.seat_cap` is temporarily `0`. Existing accounts can sign in. Do not restore the former cap of `75` or enable new signup until confirmation and password-reset delivery are tested.
+- Production migrations `20261202000000_launch_hardening` and `20261203000000_free_beta` applied and recorded.
+- New accounts require Google at the database trigger. Existing password accounts remain usable. Google uses basic profile/email, the app origin and the exact Supabase callback. No Resend/SMTP/digest is required.
+- Google OAuth client is published for external users. The provider is enabled in Supabase; nonce checks and email requirements remain enabled.
+- The new auth screen uses PKCE and live provider configuration, handles cancellation, and offers existing password login. Password reset mail is clearly marked unavailable.
+- Account deletion accepts a correct current password or a verified Google identity with OAuth authentication within five minutes. Refreshing a token does not satisfy the freshness check. Returning from Google never deletes automatically; the user must type DELETE.
+- No Google Maps, Places, Geocoding, Routes or Apify request path remains. Map rendering uses MapLibre/OpenFreeMap. Bulk event ingestion is closed.
+- Public venue search uses explicit submission, a seven-day cache, global 1.1-second spacing, 10/user/minute, 30/app/minute, 30/user/day and 300/app/day. No private-address or bulk queries. Attribution and provider policy are linked.
+- New automatic reel attempts have durable caps of 3/user/day and 15/app/day, plus one workflow per 90-second window. At most 465 new workflows in 31 days; failures count, cached results do not. Other uses of the same provider accounts may exhaust their free allowances earlier.
+- New uploads are denied by a restrictive storage policy and removed from the UI. Existing private uploads and home bases remain readable, exportable and removable.
+- Existing owner isolation, private map sharing/revocation, narrow share fields, data export, retention and security headers remain in place.
 
-Requested sender: `bhavya@bglsocials.com`. Custom SMTP is not configured. The available Resend login belongs to someone else's shared team; no domain or key was added there. Use an account controlled by the operator and a verified domain. A paid Resend upgrade is not required for the small beta; keep usage within the free allowance and do not enable paid overages.
+## Release checks
 
-## Before opening registration broadly
+Eleven local tests pass, including Google-only signup, blocked uploads, cross-account ownership, revoked shares, transactional saves, provider verification gates and OAuth freshness. TypeScript, production build and GitHub checks pass. Free-provider probes returned HTTP 200.
 
-1. Configure a verified email sender in the operator's own account; test signup confirmation, resend and password reset end to end. Keep email verification enabled, then restore the seat cap and enable signups.
-2. Confirm independent API restrictions and quotas in the Google, Gemini and Firecrawl accounts. Application caps are enforced, but they are not provider billing settings.
-3. Configure a recoverable database and upload backup, and run a restore test. The local pre-migration application export is not a full auth/database backup; no paid backup plan was enabled.
+The public deployment completed Google login for the existing owner and PKCE re-verification back to Account settings. Public venue search returned the Ferry Building. A transaction rolled back after verifying that a synthetic Google user creates its private map and beta profile; the Auth role has execute permission on both signup functions. No synthetic account remains. This is not an end-to-end test with a new person's Google identity.
 
-## Release validation
+Registration is open with `beta_settings.seat_cap=75` and Supabase signup enabled. Email confirmation stays on; anonymous signup and manual identity linking stay off. The public link is https://tryunreel.vercel.app/. Older deployment URLs require Vercel authentication. Removed the Google Maps server/browser/tracking environment variables from production; historical credentials were not revoked because they may be shared with other projects, but current code has no Google Maps request path.
 
-Run `npm test`, `npm run build`, `npm run typecheck` and `npm audit --omit=dev --audit-level=high`. `scripts/smoke-production.mjs` provides `setup`, `verify`, `app <https-origin>` and `cleanup` modes. The app mode tests export, password reauthentication, deletion and rejection of a deleted session; it deletes only its own first disposable account. Always run cleanup afterwards.
+## Operator limits
 
-The reel importer uses public page text and can fall back to manual venue selection when a platform or provider cannot supply a reliable match. It never promises to understand every video.
+Free allowances can stop requests or hosting. This beta does not promise continuous availability or a match for every reel. Nominatim has less venue coverage than Google; users must confirm the result. Arrange a free recoverable data backup and restore test before broad promotion; the existing private pre-migration application export is not a complete Auth/database/storage backup.
+
+Before running the legacy `scripts/smoke-production.mjs` suite, update its email-only account creation and upload expectations for this migration; those historical assumptions no longer apply. Do not weaken the registration/storage guards to run it.

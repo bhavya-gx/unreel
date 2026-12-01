@@ -1,3 +1,4 @@
+import { useSession } from "@/lib/auth";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -8,6 +9,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
   component: Settings,
 });
 function Settings() {
+  const { user } = useSession();
+  const googleAccount = user?.identities?.some((identity) => identity.provider === "google");
   const [consent, setConsent] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -105,23 +108,58 @@ function Settings() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              await deleteAccount({ data: { confirmation: "DELETE", password } });
+              await deleteAccount({
+                data: { confirmation: "DELETE", ...(googleAccount ? {} : { password }) },
+              });
               await supabase.auth.signOut();
               location.assign("/");
             });
           }}
         >
-          <label className="grid gap-1 text-sm">
-            Current password
-            <input
-              required
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="min-h-11 rounded border bg-background px-3"
-            />
-          </label>
+          {googleAccount ? (
+            <>
+              <p className="text-sm">
+                Verify your Google account, then type DELETE within five minutes. Returning from
+                Google will not delete anything automatically.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                className="min-h-11 rounded border"
+                onClick={() =>
+                  void run(async () => {
+                    if (!user) return;
+                    sessionStorage.setItem("unreel-delete-reauth", user.id);
+                    const { error } = await supabase.auth.signInWithOAuth({
+                      provider: "google",
+                      options: {
+                        redirectTo: `${location.origin}/auth`,
+                        queryParams: { prompt: "select_account" },
+                      },
+                    });
+                    if (error) {
+                      sessionStorage.removeItem("unreel-delete-reauth");
+                      throw error;
+                    }
+                  })
+                }
+              >
+                Verify Google account
+              </button>
+            </>
+          ) : (
+            <label className="grid gap-1 text-sm">
+              Current password
+              <input
+                required
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="min-h-11 rounded border bg-background px-3"
+              />
+            </label>
+          )}
           <label className="grid gap-1 text-sm">
             Type DELETE to confirm
             <input
@@ -131,7 +169,7 @@ function Settings() {
             />
           </label>
           <button
-            disabled={busy || confirmation !== "DELETE" || !password}
+            disabled={busy || confirmation !== "DELETE" || (!googleAccount && !password)}
             className="min-h-11 rounded border border-red-700 text-red-700 disabled:opacity-40"
           >
             Permanently delete account

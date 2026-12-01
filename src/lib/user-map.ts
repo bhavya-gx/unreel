@@ -222,35 +222,6 @@ export async function fetchMedia(placeIds: string[]): Promise<PlaceMedia[]> {
   return (data ?? []) as PlaceMedia[];
 }
 
-export async function uploadMedia(placeId: string, file: File) {
-  const { data: auth } = await supabase.auth.getUser();
-  const uid = auth.user?.id;
-  if (!uid) throw new Error("Not signed in");
-  const extensions: Record<string, string> = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-    "video/mp4": "mp4",
-    "video/webm": "webm",
-  };
-  const ext = extensions[file.type];
-  if (!ext || file.size === 0 || file.size > 10 * 1024 * 1024)
-    throw new Error("Choose a JPG, PNG, WebP, MP4 or WebM file under 10 MB.");
-  const path = `${uid}/${placeId}/${crypto.randomUUID()}.${ext}`;
-  const up = await supabase.storage
-    .from("place-media")
-    .upload(path, file, { contentType: file.type });
-  if (up.error) throw up.error;
-  const kind = file.type.startsWith("video") ? "video" : "image";
-  const { error } = await supabase
-    .from("user_place_media")
-    .insert({ user_id: uid, place_id: placeId, path, kind });
-  if (error) {
-    await supabase.storage.from("place-media").remove([path]);
-    throw error;
-  }
-}
-
 export async function deleteMedia(item: PlaceMedia) {
   const removed = await supabase.storage.from("place-media").remove([item.path]);
   if (removed.error) throw new Error("Could not remove the file. Please try again.");

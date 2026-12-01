@@ -49,6 +49,8 @@ function createSupabaseClient() {
       fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
     },
     auth: {
+      // The SDK exchanges the one-time code on return; tokens never appear in the URL.
+      flowType: "pkce",
       storage: brokeredPreviewStorage(),
       persistSession: true,
       autoRefreshToken: true,

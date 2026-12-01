@@ -20,7 +20,7 @@ async function admin(sql, params = []) {
 }
 before(async () => {
   await db.exec(`CREATE EXTENSION pgcrypto; CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; CREATE ROLE supabase_auth_admin;
- CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}',created_at timestamptz DEFAULT now());
+ CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}',raw_app_meta_data jsonb DEFAULT '{"provider":"google"}',created_at timestamptz DEFAULT now());
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role,supabase_auth_admin;
  CREATE SCHEMA storage; CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
@@ -224,12 +224,16 @@ test("storage rejects cross-parent uploads, overwrite/move, and oversized record
     ]),
     /row-level security/,
   );
-  await as(
-    "authenticated",
-    a,
-    "INSERT INTO storage.objects(bucket_id,name) VALUES('place-media',$1)",
-    [`${a}/${pa}/test.jpg`],
+  await assert.rejects(
+    as("authenticated", a, "INSERT INTO storage.objects(bucket_id,name) VALUES('place-media',$1)", [
+      `${a}/${pa}/test.jpg`,
+    ]),
+    /row-level security/,
   );
+  // Existing uploads remain readable/removable; fixtures model a pre-beta upload.
+  await admin("INSERT INTO storage.objects(bucket_id,name) VALUES('place-media',$1)", [
+    `${a}/${pa}/test.jpg`,
+  ]);
   assert.equal(
     (
       await as(
@@ -293,7 +297,16 @@ test("daily reel quota and contact consent are per-user, and deletion cleans acc
 
 test("public visitors cannot edit ingest sources or read diagnostics", async () => {
   for (const role of ["anon", "authenticated"]) {
-    await assert.rejects(as(role,b,"SELECT * FROM event_sources"), /permission denied/);
-    await assert.rejects(as(role,b,"SELECT * FROM event_ingest_runs"), /permission denied/);
+    await assert.rejects(as(role, b, "SELECT * FROM event_sources"), /permission denied/);
+    await assert.rejects(as(role, b, "SELECT * FROM event_ingest_runs"), /permission denied/);
   }
+});
+
+test("new email registrations cannot bypass Google-only signup", async () => {
+  await assert.rejects(
+    admin(
+      'INSERT INTO auth.users(id,email,raw_app_meta_data,raw_user_meta_data) VALUES(gen_random_uuid(),\'blocked@example.invalid\',\'{"provider":"email"}\',\'{"provider":"google"}\')',
+    ),
+    /Google sign-in/,
+  );
 });
