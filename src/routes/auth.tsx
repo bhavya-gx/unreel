@@ -21,6 +21,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const redirected = useRef(false);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaRun, setCaptchaRun] = useState(0);
   const [notice, setNotice] = useState("");
@@ -38,7 +39,10 @@ function AuthPage() {
     void authOptions().then((options) => setGoogle(options.google));
   }, []);
   useEffect(() => {
-    if (loading || !session) return;
+    if (loading || !session || redirected.current) return;
+    // Auth can emit multiple session events while the router is changing pages.
+    // Consume the re-verification return only once, including account mismatches.
+    redirected.current = true;
     const returnUser = sessionStorage.getItem("unreel-delete-reauth");
     if (returnUser) {
       sessionStorage.removeItem("unreel-delete-reauth");
