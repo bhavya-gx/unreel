@@ -1,11 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { getCaliData } from "@/lib/cali.functions";
 import { verdictMeta } from "@/lib/cali.types";
 import MapView from "@/components/MapView";
 import { useSession } from "@/lib/auth";
-import { IntroSplash } from "@/components/IntroSplash";
+import { Opening, OPENING_KEY } from "@/components/Opening";
+import { ArrowUpRight, ClipboardPaste, Compass, Link2, MapPin, Plus, Share2, Map as MapIcon, RotateCcw } from "lucide-react";
+import "@/components/landing.css";
 
 const caliQuery = queryOptions({ queryKey: ["cali"], queryFn: () => getCaliData() });
 
@@ -47,120 +49,216 @@ export const Route = createFileRoute("/")({
 function LandingPage() {
   const { data } = useSuspenseQuery(caliQuery);
   const { session } = useSession();
+  const navigate = useNavigate();
   const [cat, setCat] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
-  const [entered, setEntered] = useState(false);
+  const [flyIn, setFlyIn] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [link, setLink] = useState("");
 
-  const colors = useMemo(
-    () => Object.fromEntries(data.categories.map((c) => [c.key, c.color])),
-    [data.categories],
-  );
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(OPENING_KEY)) setFlyIn(true);
+      else setOpening(true);
+    } catch {
+      setFlyIn(true);
+    }
+  }, []);
+
+  const colors = useMemo(() => Object.fromEntries(data.categories.map((c) => [c.key, c.color])), [data.categories]);
   const places = useMemo(() => (cat ? data.places.filter((p) => p.cat === cat) : data.places), [data.places, cat]);
+  const countFor = (key: string) => data.places.filter((p) => p.cat === key).length;
+
+  const submitLink = (e: FormEvent) => {
+    e.preventDefault();
+    const v = link.trim();
+    if (!v) return;
+    try {
+      sessionStorage.setItem("unreel-pending-link", v);
+    } catch {
+      // fine, they can paste it again
+    }
+    navigate({ to: session ? "/map" : "/auth" });
+  };
+  const pasteFromClipboard = async () => {
+    try {
+      setLink((await navigator.clipboard.readText()).trim());
+    } catch {
+      // clipboard blocked: they can paste by hand
+    }
+  };
+  const share = async () => {
+    const url = window.location.origin;
+    try {
+      if (navigator.share) await navigator.share({ title: "Unreel", text: "Save places from reels to your own map", url });
+      else await navigator.clipboard.writeText(url);
+    } catch {
+      // cancelled
+    }
+  };
 
   return (
-    <main className="min-h-screen bg-background">
-      <IntroSplash mapReady={mapReady} onEnter={() => setEntered(true)} />
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
-        <span className="mr-auto flex items-center gap-2 text-lg font-bold text-ink">Unreel<span className="whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Public beta</span></span>
-        <Link
-          to={session ? "/map" : "/auth"}
-          className="grid min-h-11 place-items-center rounded-full bg-ink px-4 text-sm font-semibold text-background"
-        >
-          {session ? "My map" : "Start my map"}
-        </Link>
-      </header>
-
-      <section className="px-4 pt-8 pb-4 text-center">
-        <h1 className="mx-auto max-w-2xl text-3xl font-bold text-ink sm:text-4xl">
-          Save places from reels to your own map
-        </h1>
-        <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">
-          That reel you saved? Paste the Instagram, TikTok or YouTube link and we pin the place on your map with the reel
-          attached. Rate it, add photos, share the whole map with a friend in one tap. Start empty or with our San
-          Francisco picks below.
-        </p>
-        <Link
-          to={session ? "/map" : "/auth"}
-          className="mt-5 inline-grid min-h-12 place-items-center rounded-full bg-ink px-6 text-sm font-semibold text-background"
-        >
-          {session ? "Open my map" : "Start free"}
-        </Link>
+    <main className="sf-landing">
+      <Opening
+        open={opening}
+        mapReady={mapReady}
+        onClose={() => {
+          setOpening(false);
+          setFlyIn(true);
+        }}
+      />
+      <section className="explore-intro">
+        <div className="l-top">
+          <Link to="/" className="brand-mark" aria-label="Unreel home">
+            unreel<span>↗</span>
+            <span className="l-beta">Public beta</span>
+          </Link>
+          <span className="l-loc">
+            <MapPin size={14} /> San Francisco
+          </span>
+          <div className="l-tools">
+            <button type="button" className="l-glass" aria-label="Replay animated opening" onClick={() => setOpening(true)}>
+              <RotateCcw size={17} />
+            </button>
+            <button type="button" className="l-glass" aria-label="Share Unreel" onClick={share}>
+              <Share2 size={17} />
+            </button>
+          </div>
+        </div>
+        <div className="intro-content">
+          <p className="l-eyebrow">Less scrolling. More going.</p>
+          <h1>
+            Your feed.
+            <span>Your next adventure.</span>
+          </h1>
+          <p className="intro-copy">Turn that saved reel into somewhere you actually go.</p>
+          <form className="reel-card" onSubmit={submitLink} aria-label="Save a place from a video">
+            <div className="reel-entry">
+              <Link2 size={18} />
+              <input
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                placeholder="Paste a reel or video link"
+                aria-label="Reel or video link"
+                inputMode="url"
+                autoComplete="off"
+              />
+              <button type="button" className="reel-paste" aria-label="Paste from clipboard" onClick={pasteFromClipboard}>
+                <ClipboardPaste size={17} />
+              </button>
+              <button type="submit" className="reel-submit" aria-label="Find the place in this video" disabled={!link.trim()}>
+                <ArrowUpRight size={20} />
+              </button>
+            </div>
+            <div className="reel-providers">
+              <span>Instagram</span>·<span>TikTok</span>·<span>YouTube</span>
+            </div>
+          </form>
+        </div>
       </section>
 
-      <div className="grid min-w-0 gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
-        <div className="h-[45dvh] overflow-hidden rounded-3xl border border-border xl:sticky xl:top-20 xl:h-[calc(100dvh-6.5rem)]">
-          <MapView
-            pins={places.map((p) => ({
-              id: String(p.id),
-              lat: p.lat,
-              lon: p.lon,
-              emoji: p.emoji,
-              name: p.name,
-              color: colors[p.cat] ?? "#FF2D78",
-            }))}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onReady={() => setMapReady(true)}
-            flyIn={entered}
-          />
+      <section className="explore-workspace">
+        <div className="l-head">
+          <div>
+            <p>A little local know-how</p>
+            <h2>
+              Find your kind of SF<i>.</i>
+            </h2>
+          </div>
+          <Compass size={22} color="#6f9ab5" aria-hidden />
+        </div>
+        <div className="category-strip" role="group" aria-label="Filter places by category">
+          <button type="button" aria-pressed={cat === null} onClick={() => setCat(null)}>
+            All spots <span>{data.places.length}</span>
+          </button>
+          {data.categories.filter((c) => countFor(c.key) > 0).map((c) => (
+            <button key={c.key} type="button" aria-pressed={cat === c.key} onClick={() => setCat(cat === c.key ? null : c.key)}>
+              {c.label} <span>{countFor(c.key)}</span>
+            </button>
+          ))}
         </div>
 
-        <div className="grid min-w-0 content-start gap-3">
-          <h2 className="text-sm font-semibold text-ink">Our San Francisco picks</h2>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            <button
-              onClick={() => setCat(null)}
-              aria-pressed={cat === null}
-              className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold ${
-                cat === null ? "border-ink bg-ink text-background" : "border-border text-ink"
-              }`}
-            >
-              All {data.places.length}
-            </button>
-            {data.categories.map((c) => (
-              <button
-                key={c.key}
-                onClick={() => setCat(cat === c.key ? null : c.key)}
-                aria-pressed={cat === c.key}
-                className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold ${
-                  cat === c.key ? "border-ink bg-ink text-background" : "border-border text-ink"
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
+        <div className="map-layout">
+          <div className="explore-map">
+            <div className="map-caption">
+              <MapPin size={13} /> {places.length} spots on the map
+            </div>
+            <MapView
+              pins={places.map((p) => ({
+                id: String(p.id),
+                lat: p.lat,
+                lon: p.lon,
+                emoji: p.emoji,
+                name: p.name,
+                color: colors[p.cat] ?? "#FF2D78",
+              }))}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onReady={() => setMapReady(true)}
+              flyIn={flyIn}
+            />
           </div>
 
-          <ul className="grid min-w-0 gap-2">
-            {places.map((p) => {
-              const v = verdictMeta(p.verdict);
-              return (
-                <li key={p.id} className="min-w-0">
-                  <button
-                    onClick={() => setSelectedId(String(p.id))}
-                    className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2 text-left"
-                  >
-                    <span
-                      className="grid size-9 shrink-0 place-items-center rounded-xl"
-                      style={{ backgroundColor: `${colors[p.cat] ?? "#FF2D78"}1f` }}
+          <div className="places-panel">
+            <header>
+              <h3>Worth getting out for</h3>
+              <span>{places.length} places</span>
+            </header>
+            <ul className="place-list">
+              {places.map((p) => {
+                const v = verdictMeta(p.verdict);
+                const q = encodeURIComponent(`${p.name} ${p.addr}`);
+                return (
+                  <li key={p.id} className="place-card-wrap">
+                    <button
+                      type="button"
+                      className="place-card"
+                      aria-pressed={selectedId === String(p.id)}
+                      onClick={() => setSelectedId(String(p.id))}
                     >
-                      {p.emoji}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{p.consensus ?? p.addr}</span>
-                    </span>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${v.className}`}>
-                      {v.label}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                      <span className="place-emoji" style={{ backgroundColor: `${colors[p.cat] ?? "#FF2D78"}1f` }}>
+                        {p.emoji}
+                      </span>
+                      <span className="place-copy">
+                        <strong>{p.name}</strong>
+                        <small>{p.addr}</small>
+                        <span className={`place-verdict ${v.className}`}>{v.label}</span>
+                      </span>
+                      <ArrowUpRight size={16} />
+                    </button>
+                    <div className="place-card-actions">
+                      <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`} target="_blank" rel="noreferrer">
+                        Directions
+                      </a>
+                      <a href={`https://www.google.com/maps/search/?api=1&query=${q}`} target="_blank" rel="noreferrer">
+                        Open in Google Maps
+                      </a>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <nav className="l-dock" aria-label="Main navigation">
+        <a href="/" className="is-on">
+          <Compass size={20} />
+          <span>Explore</span>
+        </a>
+        <Link to={session ? "/map" : "/auth"} className="nav-add" aria-label="Save a spot">
+          <span>
+            <Plus size={20} />
+          </span>
+          <span>Save a spot</span>
+        </Link>
+        <Link to={session ? "/map" : "/auth"}>
+          <MapIcon size={20} />
+          <span>My map</span>
+        </Link>
+      </nav>
     </main>
   );
 }
