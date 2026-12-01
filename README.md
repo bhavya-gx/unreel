@@ -4,7 +4,7 @@ Save places from reels to your own map.
 
 Paste an Instagram, TikTok or YouTube link. Unreel reads the caption, works out the venue, and pins it on your map with the reel attached. Rate it, add photos, keep your addresses, and share the whole map with a friend in one tap.
 
-**Try it:** https://unreel-gamma.vercel.app (public beta, free, no card)
+**Try it:** https://tryunreel.vercel.app (public beta, free, no card)
 
 Open source under MIT. Started in Lovable, now a plain TanStack Start app you can run anywhere.
 
