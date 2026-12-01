@@ -1,4 +1,4 @@
-# Launch readiness — free beta, 2026-12-01
+# Launch readiness: free beta, 2026-12-01
 
 ## Verified service plans
 
