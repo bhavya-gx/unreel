@@ -4,7 +4,7 @@
 
 - Vercel team `b-97da`: Hobby, active, no payment method, AI auto-reload off.
 - Supabase organization Bi Labs: Free. No paid backups or add-ons enabled.
-- Gemini key in project `gen-lang-client-0940554431`: Free tier, dashboard offers “Set up billing”. A bounded Gemini 3.6 Flash request returned HTTP 200. No billing account/card was added or changed.
+- Gemini key in project `gen-lang-client-0940554431`: Free tier. Google Cloud's linked-account page confirms “This project has no billing account.” A bounded Gemini 3.6 Flash request returned HTTP 200. No billing account/card was added or changed.
 - Firecrawl personal team owned by `4goelbhavya@gmail.com`: Free, 1,000 credits/month, no payment method, Smart Upgrade off. A basic-proxy Instagram page request returned HTTP 200.
 - Production Vercel environment now uses these verified keys with both free-tier verification gates enabled. Keys are server-only. Application limits cannot protect an account someone later upgrades; do not enable billing, Smart Upgrade, auto-recharge or paid fallback.
 
@@ -23,9 +23,11 @@
 
 ## Release checks
 
-Eleven local tests pass, including Google-only signup, blocked uploads, cross-account ownership, revoked shares, transactional saves, provider verification gates and OAuth freshness. TypeScript and production build pass. Free-provider probes returned HTTP 200. The unpromoted production deployment renders the Google sign-in button with no console errors.
+Eleven local tests pass, including Google-only signup, blocked uploads, cross-account ownership, revoked shares, transactional saves, provider verification gates and OAuth freshness. TypeScript, production build and GitHub checks pass. Free-provider probes returned HTTP 200.
 
-Registration remains gated until the final published Google login check. Restore `beta_settings.seat_cap` to 75 and enable Supabase signup only with the new code live. Keep email confirmation on. The public link is https://tryunreel.vercel.app/.
+The public deployment completed Google login for the existing owner and PKCE re-verification back to Account settings. Public venue search returned the Ferry Building. A transaction rolled back after verifying that a synthetic Google user creates its private map and beta profile; the Auth role has execute permission on both signup functions. No synthetic account remains. This is not an end-to-end test with a new person's Google identity.
+
+Registration is open with `beta_settings.seat_cap=75` and Supabase signup enabled. Email confirmation stays on; anonymous signup and manual identity linking stay off. The public link is https://tryunreel.vercel.app/. Older deployment URLs require Vercel authentication. Removed the Google Maps server/browser/tracking environment variables from production; historical credentials were not revoked because they may be shared with other projects, but current code has no Google Maps request path.
 
 ## Operator limits
 

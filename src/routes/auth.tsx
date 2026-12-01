@@ -15,7 +15,7 @@ function AuthPage() {
   const navigate = useNavigate();
   const { session, loading } = useSession();
   const [beta, setBeta] = useState<BetaStatus | null>(null);
-  const [google, setGoogle] = useState(false);
+  const [google, setGoogle] = useState<boolean | null>(null);
   const [legacy, setLegacy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,7 +36,9 @@ function AuthPage() {
     void betaStatus()
       .then(setBeta)
       .catch(() => setBeta(null));
-    void authOptions().then((options) => setGoogle(options.google));
+    void authOptions()
+      .then((options) => setGoogle(options.google))
+      .catch(() => setGoogle(false));
   }, []);
   useEffect(() => {
     if (loading || !session || redirected.current) return;
@@ -105,7 +107,9 @@ function AuthPage() {
           {busy ? "Please wait…" : "Continue with Google"}
         </button>
         <p className="mt-3 text-xs text-muted-foreground">
-          {google
+          {google === null
+            ? "Checking available sign-in options…"
+            : google
             ? "Use your Google account. No new password or confirmation email needed."
             : "Google sign-in is being set up. Existing users can sign in with a password below."}
         </p>
