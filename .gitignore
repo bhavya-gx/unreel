@@ -40,3 +40,6 @@ dist-ssr
 
 # Supabase CLI scratch
 supabase/.temp
+
+# Local application exports contain private user data.
+/backups/

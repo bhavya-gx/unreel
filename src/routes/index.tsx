@@ -1,3 +1,5 @@
+import { parseReelUrl } from "@/lib/reel-url";
+import { toast } from "sonner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -59,7 +61,7 @@ function LandingPage() {
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem(OPENING_KEY)) setFlyIn(true);
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || sessionStorage.getItem(OPENING_KEY)) setFlyIn(true);
       else setOpening(true);
     } catch {
       setFlyIn(true);
@@ -80,8 +82,8 @@ function LandingPage() {
 
   const submitLink = (e: FormEvent) => {
     e.preventDefault();
-    const v = link.trim();
-    if (!v) return;
+    let v: string;
+    try { v = parseReelUrl(link).url; } catch(e) { toast.error((e as Error).message); return; }
     try {
       sessionStorage.setItem("unreel-pending-link", v);
     } catch {
@@ -137,6 +139,7 @@ function LandingPage() {
             <span>Your next adventure.</span>
           </h1>
           <p className="intro-copy">Turn that saved reel into somewhere you actually go.</p>
+          {!session && <p className="text-xs">A free account is needed to look up and save a place.</p>}
           <form className="reel-card" onSubmit={submitLink} aria-label="Save a place from a video">
             <div className="reel-entry">
               <Link2 size={18} />
@@ -146,6 +149,7 @@ function LandingPage() {
                 placeholder="Paste a reel or video link"
                 aria-label="Reel or video link"
                 inputMode="url"
+                maxLength={2048}
                 autoComplete="off"
               />
               <button type="button" className="reel-paste" aria-label="Paste from clipboard" onClick={pasteFromClipboard}>
@@ -344,6 +348,7 @@ function LandingPage() {
         );
       })()}
 
+      <footer className="mx-auto max-w-4xl px-5 pb-32 pt-8 text-sm text-muted-foreground"><p>Curated suggestions: check current opening hours, prices and event details with the venue before visiting.</p><p className="mt-3 flex flex-wrap gap-5"><Link to="/privacy" className="underline">Privacy</Link><Link to="/terms" className="underline">Terms</Link><Link to="/support" className="underline">Help and feedback</Link></p></footer>
       <nav className="l-dock" aria-label="Main navigation">
         <a href="/" className="is-on">
           <Compass size={20} />

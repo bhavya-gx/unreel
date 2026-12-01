@@ -1,205 +1,284 @@
-import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { resolveReelPlace, type ReelPlaceGuess } from "@/lib/reels.functions";
-import { searchAddresses } from "@/lib/maps.functions";
-import { addPlace, addReel } from "@/lib/user-map";
+import { resolveReelPlace, reelQuota, type ReelPlaceGuess } from "@/lib/reels.functions";
+import { searchAddresses, type PlaceHit } from "@/lib/maps.functions";
+import { savePlaceWithReel } from "@/lib/user-map";
+import { parseReelUrl } from "@/lib/reel-url";
 import { track } from "@/lib/track";
 import OsmMapView from "@/components/OsmMapView";
-import { sendFeedback } from "@/components/FeedbackWidget";
-
-const GOOGLE_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
-// Same rule as the main map: VITE_MAP_PROVIDER=osm means free OpenFreeMap everywhere, Google only when it is allowed.
-const USE_GOOGLE = !!GOOGLE_KEY && import.meta.env["VITE_MAP_PROVIDER"] !== "osm";
 
 export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => void }) {
-  const resolve = useServerFn(resolveReelPlace);
-  const search = useServerFn(searchAddresses);
-  const [url, setUrl] = useState(() => {
-    try {
-      const v = sessionStorage.getItem("unreel-pending-link");
-      if (v) sessionStorage.removeItem("unreel-pending-link");
-      return v ?? "";
-    } catch {
-      return "";
-    }
-  });
+  const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const operation = useRef(crypto.randomUUID());
   const [guess, setGuess] = useState<ReelPlaceGuess | null>(null);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [manual, setManual] = useState("");
-
-  const reset = () => {
+  const [hits, setHits] = useState<PlaceHit[]>([]);
+  const [quota, setQuota] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  function refreshQuota() {
+    void reelQuota()
+      .then((q) =>
+        setQuota(
+          `${q.remaining} of ${q.user_limit} new lookups left today. Resets at ${new Date(q.resets_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Cached links are free; unsuccessful attempts count.`,
+        ),
+      )
+      .catch(() =>
+        setQuota(
+          "New lookups are temporarily unavailable. You can still search and save a place manually.",
+        ),
+      );
+  }
+  useEffect(() => {
+    try {
+      setUrl(sessionStorage.getItem("unreel-pending-link") ?? "");
+    } catch {}
+    refreshQuota();
+  }, []);
+  function reset() {
     setGuess(null);
     setUrl("");
     setName("");
     setAddress("");
     setCoords(null);
     setManual("");
-  };
-
-  const look = async () => {
-    if (!url.trim()) return;
+    setHits([]);
+    setConfirmed(false);
+    operation.current = crypto.randomUUID();
+    try {
+      sessionStorage.removeItem("unreel-pending-link");
+    } catch {}
+  }
+  async function run(action: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
     setBusy(true);
     try {
-      const g = await resolve({ data: { url: url.trim() } });
-      setGuess(g);
-      track("reel_lookup", { found: !!(g.place || g.venue), host: (url.match(/https?:\/\/([^/]+)/i)?.[1] ?? "").slice(0, 60) });
-      setName(g.place?.name ?? g.venue ?? "");
-      setAddress(g.place?.address ?? "");
-      setCoords(g.place ? { lat: g.place.lat, lon: g.place.lon } : null);
+      await action();
     } catch (e) {
-      track("reel_lookup_failed");
-      toast.error(e instanceof Error ? e.message : "Could not read that link");
+      toast.error(e instanceof Error ? e.message : "Please try again.");
     } finally {
+      lock.current = false;
       setBusy(false);
     }
-  };
-
-  const lookUpManually = async () => {
-    if (manual.trim().length < 3) return;
-    setBusy(true);
-    try {
-      const hits = await search({ data: { query: manual.trim() } });
-      const hit = hits[0];
-      if (!hit) throw new Error("No match for that place");
-      setName(hit.name);
-      setAddress(hit.address);
-      setCoords({ lat: hit.lat, lon: hit.lon });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not find that place");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = async () => {
-    if (!guess || !name.trim()) return;
-    setBusy(true);
-    try {
-      const place = await addPlace({
+  }
+  function choose(hit: PlaceHit) {
+    setName(hit.name);
+    setAddress(hit.address);
+    setCoords({ lat: hit.lat, lon: hit.lon });
+    setConfirmed(false);
+    setHits([]);
+  }
+  async function look() {
+    await run(async () => {
+      const link = parseReelUrl(url);
+      setGuess(null);
+      setCoords(null);
+      setConfirmed(false);
+      operation.current = crypto.randomUUID();
+      try {
+        const g = await resolveReelPlace({ data: { url: link.url } });
+        setGuess(g);
+        setName(g.place?.name ?? g.venue ?? "");
+        setAddress(g.place?.address ?? "");
+        setCoords(g.place ? { lat: g.place.lat, lon: g.place.lon } : null);
+        track("reel_lookup", { found: !!g.place });
+      } finally {
+        refreshQuota();
+      }
+    });
+  }
+  async function manualStart() {
+    await run(async () => {
+      const link = parseReelUrl(url);
+      setGuess({
+        url: link.url,
+        venue: null,
+        remaining: null,
+        category: "other",
+        emoji: "📍",
+        caption: null,
+        place: null,
+        cached: false,
+      });
+      setName("");
+      setAddress("");
+      setCoords(null);
+      setConfirmed(false);
+      operation.current = crypto.randomUUID();
+    });
+  }
+  async function search() {
+    await run(async () => {
+      const found = await searchAddresses({ data: { query: manual } });
+      setHits(found);
+      if (!found.length) toast.info("No matches. Try the venue name and city.");
+    });
+  }
+  async function save() {
+    if (!guess || !coords || !confirmed) return;
+    await run(async () => {
+      await savePlaceWithReel({
+        requestId: operation.current,
         mapId,
         name: name.trim(),
         address: address.trim(),
-        lat: coords?.lat ?? null,
-        lon: coords?.lon ?? null,
+        ...coords,
         emoji: guess.emoji,
         category: guess.category,
+        url: guess.url,
       });
-      await addReel(place.id, guess.url, guess.caption ?? undefined);
       track("place_saved", { from: "reel" });
-      toast.success(`${name.trim()} added with the reel`, {
-        description: "Did we find the right spot?",
-        duration: 9000,
-        action: { label: "Yes", onClick: () => void sendFeedback({ kind: "right_place", rating: 5, context: { place: name.trim() } }).catch(() => undefined) },
-        cancel: { label: "No", onClick: () => void sendFeedback({ kind: "wrong_place", rating: 1, context: { place: name.trim(), url: guess.url } }).catch(() => undefined) },
-      });
+      toast.success("Place and reel saved");
       reset();
       onAdded();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save that place");
-    } finally {
-      setBusy(false);
-    }
-  };
-
+    });
+  }
   return (
     <section className="rounded-3xl border border-border bg-card p-3">
-      <h2 className="text-sm font-semibold text-ink">Add from a reel</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Paste an Instagram, TikTok or YouTube link and we will find the place in it.
+      <h2 className="text-sm font-semibold">Add from a reel</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Paste a public Instagram, TikTok or YouTube link. We use its available page text to suggest
+        a place; check the match before saving.
       </p>
-      <div className="mt-2 flex gap-2">
+      <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
+        {quota}
+      </p>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void look();
+        }}
+      >
         <input
+          disabled={busy}
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && look()}
+          maxLength={2048}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            setGuess(null);
+          }}
           placeholder="https://instagram.com/reel/…"
           aria-label="Reel link"
-          className="min-h-11 min-w-0 flex-1 rounded-full border border-border bg-background px-4 text-sm text-ink"
+          className="min-h-11 min-w-0 flex-1 rounded-full border bg-background px-3 text-sm"
+          required
         />
         <button
-          onClick={look}
-          disabled={busy}
-          className="min-h-11 shrink-0 rounded-full bg-ink px-4 text-sm font-semibold text-background disabled:opacity-60"
+          disabled={busy || !url.trim()}
+          className="min-h-11 rounded-full bg-ink px-4 text-sm text-background disabled:opacity-50"
         >
-          {busy ? "Reading…" : "Find place"}
+          {busy ? "Working…" : "Find place"}
         </button>
-      </div>
-
+      </form>
+      <button
+        disabled={busy || !url.trim()}
+        className="min-h-11 text-xs underline disabled:opacity-50"
+        onClick={manualStart}
+      >
+        Choose the place myself (no reel lookup used)
+      </button>
       {guess && (
-        <div className="mt-3 grid gap-2 rounded-2xl border border-border p-3">
-          {!guess.venue && !coords && (
-            <p className="text-xs text-muted-foreground">
-              We could not work out the location from that link. Type the venue name and we will look it up.
-            </p>
-          )}
-
-          <div className="flex gap-2">
+        <div className="mt-2 grid gap-3 rounded-2xl border p-3">
+          <p className="text-xs">
+            {coords
+              ? "Suggested match. Check the venue, address and pin."
+              : (guess.notice ?? "Choose a place below to attach this reel.")}
+          </p>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void search();
+            }}
+          >
             <input
               value={manual}
+              maxLength={200}
+              minLength={3}
+              required
               onChange={(e) => setManual(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && lookUpManually()}
-              placeholder="Venue name or address"
+              placeholder="Venue name and city"
               aria-label="Search for the venue"
-              className="min-h-11 min-w-0 flex-1 rounded-full border border-border bg-background px-4 text-sm text-ink"
+              className="min-h-11 min-w-0 flex-1 rounded border bg-background px-2 text-sm"
             />
-            <button
-              onClick={lookUpManually}
-              disabled={busy}
-              className="min-h-11 shrink-0 rounded-full border border-border px-4 text-sm font-semibold text-ink disabled:opacity-60"
-            >
-              Look up
+            <button disabled={busy} className="min-h-11 px-2 text-sm underline">
+              Search
             </button>
-          </div>
-
-          <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+          </form>
+          {!!hits.length && (
+            <ul className="grid gap-2" aria-label="Matching places">
+              {hits.map((h) => (
+                <li key={h.id}>
+                  <button
+                    className="min-h-11 w-full rounded border p-2 text-left text-sm"
+                    onClick={() => choose(h)}
+                  >
+                    {h.name}
+                    <span className="block text-xs text-muted-foreground">{h.address}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="grid gap-1 text-xs">
             Name
             <input
+              maxLength={200}
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="min-h-11 rounded-2xl border border-border bg-background px-3 text-sm text-ink"
+              onChange={(e) => {
+                setName(e.target.value);
+                setConfirmed(false);
+              }}
+              className="min-h-11 rounded border bg-background px-2 text-sm"
             />
           </label>
-          <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+          <label className="grid gap-1 text-xs">
             Address
             <input
+              maxLength={500}
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="min-h-11 rounded-2xl border border-border bg-background px-3 text-sm text-ink"
+              onChange={(e) => {
+                setAddress(e.target.value);
+                setCoords(null);
+                setConfirmed(false);
+              }}
+              className="min-h-11 rounded border bg-background px-2 text-sm"
             />
           </label>
-
-          {coords && USE_GOOGLE && (
-            <img
-              src={`https://maps.googleapis.com/maps/api/staticmap?center=${coords.lat},${coords.lon}&zoom=15&size=560x180&scale=2&markers=color:0xFF2D78%7C${coords.lat},${coords.lon}&key=${GOOGLE_KEY}`}
-              alt={`Map preview for ${name}`}
-              loading="lazy"
-              className="h-24 w-full rounded-2xl object-cover"
-            />
+          {!coords && (
+            <p className="text-xs">Search and select the address to set a verified pin.</p>
           )}
-          {coords && !USE_GOOGLE && (
-            <div className="h-32 w-full overflow-hidden rounded-2xl border border-border" aria-label={`Map preview for ${name}`}>
+          {coords && (
+            <div className="h-32 overflow-hidden rounded-xl">
               <OsmMapView
-                pins={[{ id: "preview", lat: coords.lat, lon: coords.lon, emoji: guess?.emoji ?? "📍", name, color: "#FF2D78" }]}
+                pins={[{ id: "preview", ...coords, emoji: guess.emoji, name, color: "#FF2D78" }]}
               />
             </div>
           )}
-
-          <div className="flex gap-2">
-            <button
-              onClick={save}
-              disabled={busy || !name.trim()}
-              className="min-h-11 flex-1 rounded-full bg-ink text-sm font-semibold text-background disabled:opacity-60"
-            >
-              Save place with reel
-            </button>
-            <button onClick={reset} className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold text-ink">
-              Cancel
-            </button>
-          </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              disabled={!coords}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            This is the right place and pin.
+          </label>
+          <button
+            disabled={busy || !coords || !confirmed || !name.trim() || !address.trim()}
+            onClick={save}
+            className="min-h-11 rounded-full bg-ink text-sm text-background disabled:opacity-50"
+          >
+            Save place with reel
+          </button>
+          <button disabled={busy} onClick={reset} className="min-h-11 text-sm">
+            Cancel
+          </button>
         </div>
       )}
     </section>

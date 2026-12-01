@@ -23,7 +23,9 @@ export async function sendFeedback(input: {
     kind: input.kind ?? "general",
     rating: input.rating ?? null,
     message: (input.message ?? "").slice(0, 2000),
-    path: window.location.pathname.slice(0, 300),
+    path: window.location.pathname.startsWith("/m/")
+      ? "/m/[shared]"
+      : window.location.pathname.slice(0, 300),
     context: (input.context ?? {}) as never,
     user_agent: navigator.userAgent.slice(0, 300),
   });
@@ -32,7 +34,7 @@ export async function sendFeedback(input: {
 }
 
 /** The corner Beta button. Opens a ten second form, no GitHub account needed. */
-export function FeedbackButton({ signedIn, issuesUrl }: { signedIn: boolean; issuesUrl: string }) {
+export function FeedbackButton({ signedIn }: { signedIn: boolean; issuesUrl: string }) {
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -60,11 +62,16 @@ export function FeedbackButton({ signedIn, issuesUrl }: { signedIn: boolean; iss
         onClick={() => setOpen(true)}
         className="fixed right-3 bottom-24 z-40 inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card/95 px-3 text-xs font-semibold text-ink shadow-sm backdrop-blur"
       >
-        <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] tracking-wide text-background uppercase">Beta</span>
+        <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] tracking-wide text-background uppercase">
+          Beta
+        </span>
         Feedback
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-end bg-black/30 p-3 sm:place-items-center" onClick={() => setOpen(false)}>
+        <div
+          className="fixed inset-0 z-50 grid place-items-end bg-black/30 p-3 sm:place-items-center"
+          onClick={() => setOpen(false)}
+        >
           <div
             role="dialog"
             aria-label="Send feedback"
@@ -98,7 +105,10 @@ export function FeedbackButton({ signedIn, issuesUrl }: { signedIn: boolean; iss
                   className="mt-3 w-full rounded-2xl border border-border bg-background p-3 text-sm text-ink"
                 />
                 <div className="mt-3 flex gap-2">
-                  <button onClick={() => setOpen(false)} className="min-h-11 flex-1 rounded-full text-sm text-muted-foreground">
+                  <button
+                    onClick={() => setOpen(false)}
+                    className="min-h-11 flex-1 rounded-full text-sm text-muted-foreground"
+                  >
                     Close
                   </button>
                   <button
@@ -113,13 +123,21 @@ export function FeedbackButton({ signedIn, issuesUrl }: { signedIn: boolean; iss
             ) : (
               <>
                 <h2 className="text-lg font-bold text-ink">Feedback</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Create your free account first, then this takes ten seconds.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Send feedback or get help privately.
+                </p>
                 <div className="mt-3 flex gap-2">
-                  <a href="/auth" className="grid min-h-11 flex-1 place-items-center rounded-full bg-ink text-sm font-semibold text-background">
+                  <a
+                    href="/auth"
+                    className="grid min-h-11 flex-1 place-items-center rounded-full bg-ink text-sm font-semibold text-background"
+                  >
                     Start free
                   </a>
-                  <a href={issuesUrl} target="_blank" rel="noreferrer" className="grid min-h-11 flex-1 place-items-center rounded-full border border-border text-sm text-ink">
-                    Use GitHub
+                  <a
+                    href="/support"
+                    className="grid min-h-11 flex-1 place-items-center rounded-full border border-border text-sm text-ink"
+                  >
+                    Contact support
                   </a>
                 </div>
               </>

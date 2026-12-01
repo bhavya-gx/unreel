@@ -1,3 +1,5 @@
+import { parseReelUrl, safeReelEmbed } from "./reel-url";
+import { removePlace } from "./account.functions";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface UserMap {
@@ -74,7 +76,11 @@ export async function fetchMyMap(): Promise<UserMap | null> {
   const { data: auth } = await supabase.auth.getUser();
   const uid = auth.user?.id;
   if (!uid) return null;
-  const { data, error } = await supabase.from("user_maps").select("*").eq("user_id", uid).maybeSingle();
+  const { data, error } = await supabase
+    .from("user_maps")
+    .select("*")
+    .eq("user_id", uid)
+    .maybeSingle();
   if (error) throw error;
   if (data) return data as UserMap;
   const created = await supabase.from("user_maps").insert({ user_id: uid }).select("*").single();
@@ -136,8 +142,7 @@ export async function updatePlace(id: string, patch: Partial<UserPlace>) {
 }
 
 export async function deletePlace(id: string) {
-  const { error } = await supabase.from("user_places").delete().eq("id", id);
-  if (error) throw error;
+  await removePlace({ data: { id } });
 }
 
 export async function importStarterPack(): Promise<number> {
@@ -163,7 +168,12 @@ export async function fetchHomeBases(): Promise<HomeBase[]> {
   return (data ?? []) as HomeBase[];
 }
 
-export async function addHomeBase(input: { label: string; address: string; lat: number; lon: number }) {
+export async function addHomeBase(input: {
+  label: string;
+  address: string;
+  lat: number;
+  lon: number;
+}) {
   const { data: auth } = await supabase.auth.getUser();
   const uid = auth.user?.id;
   if (!uid) throw new Error("Not signed in");
@@ -216,17 +226,34 @@ export async function uploadMedia(placeId: string, file: File) {
   const { data: auth } = await supabase.auth.getUser();
   const uid = auth.user?.id;
   if (!uid) throw new Error("Not signed in");
-  const ext = file.name.split(".").pop() ?? "bin";
+  const extensions: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+  };
+  const ext = extensions[file.type];
+  if (!ext || file.size === 0 || file.size > 10 * 1024 * 1024)
+    throw new Error("Choose a JPG, PNG, WebP, MP4 or WebM file under 10 MB.");
   const path = `${uid}/${placeId}/${crypto.randomUUID()}.${ext}`;
-  const up = await supabase.storage.from("place-media").upload(path, file, { contentType: file.type });
+  const up = await supabase.storage
+    .from("place-media")
+    .upload(path, file, { contentType: file.type });
   if (up.error) throw up.error;
   const kind = file.type.startsWith("video") ? "video" : "image";
-  const { error } = await supabase.from("user_place_media").insert({ user_id: uid, place_id: placeId, path, kind });
-  if (error) throw error;
+  const { error } = await supabase
+    .from("user_place_media")
+    .insert({ user_id: uid, place_id: placeId, path, kind });
+  if (error) {
+    await supabase.storage.from("place-media").remove([path]);
+    throw error;
+  }
 }
 
 export async function deleteMedia(item: PlaceMedia) {
-  await supabase.storage.from("place-media").remove([item.path]);
+  const removed = await supabase.storage.from("place-media").remove([item.path]);
+  if (removed.error) throw new Error("Could not remove the file. Please try again.");
   const { error } = await supabase.from("user_place_media").delete().eq("id", item.id);
   if (error) throw error;
 }
@@ -239,23 +266,10 @@ export async function signedUrl(path: string) {
 /* Reels */
 
 export function reelProvider(url: string) {
-  const u = url.toLowerCase();
-  if (u.includes("instagram.")) return "instagram";
-  if (u.includes("tiktok.")) return "tiktok";
-  if (u.includes("youtube.") || u.includes("youtu.be")) return "youtube";
-  return "other";
+  return parseReelUrl(url).provider;
 }
-
-export function reelEmbedUrl(url: string, provider: string) {
-  if (provider === "youtube") {
-    const id = url.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{6,})/)?.[1];
-    return id ? `https://www.youtube.com/embed/${id}` : null;
-  }
-  if (provider === "instagram") {
-    const clean = url.split("?")[0]!.replace(/\/$/, "");
-    return `${clean}/embed`;
-  }
-  return null;
+export function reelEmbedUrl(url: string, _provider?: string) {
+  return safeReelEmbed(url);
 }
 
 export async function fetchReels(placeIds: string[]): Promise<PlaceReel[]> {
@@ -276,7 +290,7 @@ export async function addReel(placeId: string, url: string, title?: string) {
   const { error } = await supabase.from("user_place_reels").insert({
     user_id: uid,
     place_id: placeId,
-    url,
+    url: parseReelUrl(url).url,
     provider: reelProvider(url),
     title: title ?? null,
   });
@@ -286,4 +300,32 @@ export async function addReel(placeId: string, url: string, title?: string) {
 export async function deleteReel(id: string) {
   const { error } = await supabase.from("user_place_reels").delete().eq("id", id);
   if (error) throw error;
+}
+
+export async function savePlaceWithReel(input: {
+  requestId: string;
+  mapId: string;
+  name: string;
+  address: string;
+  lat: number;
+  lon: number;
+  emoji: string;
+  category: string;
+  url: string;
+}) {
+  const link = parseReelUrl(input.url);
+  const { data, error } = await (supabase as any).rpc("save_place_with_reel", {
+    p_request_id: input.requestId,
+    p_map_id: input.mapId,
+    p_name: input.name,
+    p_address: input.address,
+    p_lat: input.lat,
+    p_lon: input.lon,
+    p_emoji: input.emoji,
+    p_category: input.category,
+    p_url: link.url,
+    p_provider: link.provider,
+  });
+  if (error) throw new Error("Could not save. Please retry; this will not create a duplicate.");
+  return data;
 }
