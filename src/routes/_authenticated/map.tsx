@@ -50,6 +50,7 @@ function MyMapPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const drives: Record<string, number | null> = {};
   const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
 
   const reload = async () => {
     const m = await fetchMyMap();
@@ -73,6 +74,21 @@ function MyMapPage() {
     [places, cat],
   );
   const selected = places.find((p) => p.id === selectedId) ?? null;
+  const addStarterPack = async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const n = await importStarterPack();
+      await reload();
+      toast.success(
+        n ? `${n} SF picks added with their source posts` : "Your SF starter pack is up to date",
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not import");
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <main className="min-h-screen bg-background">
@@ -119,6 +135,15 @@ function MyMapPage() {
           {map && <AddPlaceBar mapId={map.id} onAdded={reload} />}
           {map && <AddFromReel mapId={map.id} onAdded={reload} />}
           <HomeBases bases={bases} onChanged={reload} />
+          {!loading && places.length > 0 && (
+            <button
+              onClick={addStarterPack}
+              disabled={importing}
+              className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold disabled:opacity-50"
+            >
+              {importing ? "Adding SF picks…" : "Add the 50-place SF starter pack"}
+            </button>
+          )}
 
           <div className="flex gap-2 overflow-x-auto pb-1">
             <button
@@ -156,18 +181,11 @@ function MyMapPage() {
                 Your map is empty. Search a place above, or start with our SF picks.
               </p>
               <button
-                onClick={async () => {
-                  try {
-                    const n = await importStarterPack();
-                    await reload();
-                    toast.success(`${n} SF picks added`);
-                  } catch (e) {
-                    toast.error(e instanceof Error ? e.message : "Could not import");
-                  }
-                }}
+                onClick={addStarterPack}
+                disabled={importing}
                 className="mt-3 min-h-11 rounded-full bg-ink px-5 text-sm font-semibold text-background"
               >
-                Start with SF picks
+                {importing ? "Adding SF picks…" : "Start with 50 SF picks"}
               </button>
             </div>
           ) : (

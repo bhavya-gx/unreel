@@ -530,6 +530,14 @@ export type Database = {
       }
       places: {
         Row: {
+          featured: boolean
+          source_url: string | null
+          source_creator: string | null
+          official_url: string | null
+          checked_on: string | null
+          coordinate_source_url: string | null
+          coordinate_precision: string | null
+
           addr: string
           cat: string
           consensus: string | null
@@ -549,6 +557,14 @@ export type Database = {
           when: string | null
         }
         Insert: {
+          featured?: boolean
+          source_url?: string | null
+          source_creator?: string | null
+          official_url?: string | null
+          checked_on?: string | null
+          coordinate_source_url?: string | null
+          coordinate_precision?: string | null
+
           addr: string
           cat: string
           consensus?: string | null
@@ -568,6 +584,14 @@ export type Database = {
           when?: string | null
         }
         Update: {
+          featured?: boolean
+          source_url?: string | null
+          source_creator?: string | null
+          official_url?: string | null
+          checked_on?: string | null
+          coordinate_source_url?: string | null
+          coordinate_precision?: string | null
+
           addr?: string
           cat?: string
           consensus?: string | null

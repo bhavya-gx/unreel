@@ -56,6 +56,9 @@ export interface PlaceReel {
 
 export const CATEGORIES = [
   { key: "food", label: "Food", color: "#FF2D78" },
+  { key: "coffee", label: "Coffee & treats", color: "#B06D32" },
+  { key: "culture", label: "Art & culture", color: "#8B5CF6" },
+  { key: "nightlife", label: "Nightlife", color: "#7A5CFF" },
   { key: "drinks", label: "Drinks", color: "#7A5CFF" },
   { key: "activity", label: "Activities", color: "#00B37E" },
   { key: "shopping", label: "Shopping", color: "#FF8A00" },

@@ -310,3 +310,113 @@ test("new email registrations cannot bypass Google-only signup", async () => {
     /Google sign-in/,
   );
 });
+
+test("50 public presets match the source dataset and have balanced, credited categories", async () => {
+  const source = JSON.parse(await readFile("data/presets.json", "utf8"));
+  const { rows } = await as("anon", null, "SELECT * FROM places WHERE featured ORDER BY id");
+  assert.equal(rows.length, 50);
+  const counts = {};
+  for (const place of rows) {
+    const expected = source.find((p) => p.id === place.id);
+    for (const [key, value] of Object.entries(expected)) {
+      const actual =
+        place[key] instanceof Date ? place[key].toISOString().slice(0, 10) : place[key];
+      assert.equal(actual, value, `${place.name}: ${key}`);
+    }
+    counts[place.cat] = (counts[place.cat] ?? 0) + 1;
+    assert.equal(parseReelUrl(place.source_url).url, place.source_url);
+    assert.ok(place.source_creator && place.addr && place.note && place.consensus);
+    assert.ok(place.lat > 37.7 && place.lat < 37.84 && place.lon > -122.53 && place.lon < -122.35);
+    assert.equal(new URL(place.official_url).protocol, "https:");
+    assert.equal(new URL(place.coordinate_source_url).protocol, "https:");
+    assert.equal(place.rating, null);
+    assert.equal(place.reviews, null);
+  }
+  assert.deepEqual(counts, {
+    food: 8,
+    coffee: 8,
+    culture: 8,
+    activity: 7,
+    nature: 7,
+    shopping: 6,
+    nightlife: 6,
+  });
+  await assert.rejects(as("anon", null, "SELECT import_starter_pack()"), /permission denied/);
+  for (const role of ["anon", "authenticated"]) {
+    await assert.rejects(
+      as(role, b, "UPDATE places SET name='tampered' WHERE id=1"),
+      /permission denied/,
+    );
+  }
+});
+
+test("starter pack imports 50 with sources, repeats safely and preserves personal edits", async () => {
+  const uid = "00000000-0000-4000-8000-000000000050";
+  await admin("INSERT INTO auth.users(id,email) VALUES ($1,'presets@example.invalid')", [uid]);
+  assert.equal((await as("authenticated", uid, "SELECT import_starter_pack() AS n")).rows[0].n, 50);
+  assert.equal(
+    (await as("authenticated", uid, "SELECT count(*)::int AS n FROM user_places")).rows[0].n,
+    50,
+  );
+  assert.equal(
+    (await as("authenticated", uid, "SELECT count(*)::int AS n FROM user_place_reels")).rows[0].n,
+    50,
+  );
+  await as(
+    "authenticated",
+    uid,
+    "UPDATE user_places SET note='My personal note',name='My pizza' WHERE source_place_id=1",
+  );
+  assert.equal((await as("authenticated", uid, "SELECT import_starter_pack() AS n")).rows[0].n, 0);
+  const personal = (
+    await as("authenticated", uid, "SELECT name,note FROM user_places WHERE source_place_id=1")
+  ).rows[0];
+  assert.deepEqual(personal, { name: "My pizza", note: "My personal note" });
+  assert.equal(
+    (await as("authenticated", uid, "SELECT count(*)::int AS n FROM user_place_reels")).rows[0].n,
+    50,
+  );
+  assert.equal(
+    (
+      await as("authenticated", b, "SELECT count(*)::int AS n FROM user_places WHERE user_id=$1", [
+        uid,
+      ])
+    ).rows[0].n,
+    0,
+  );
+  assert.equal(
+    (
+      await as(
+        "authenticated",
+        uid,
+        "SELECT count(*)::int AS n FROM user_places p JOIN places s ON s.id=p.source_place_id WHERE NOT s.featured",
+      )
+    ).rows[0].n,
+    0,
+  );
+  // Existing partial imports gain only missing presets and the source links.
+  const legacyUid = "00000000-0000-4000-8000-000000000051";
+  await admin("INSERT INTO auth.users(id,email) VALUES ($1,'legacy-presets@example.invalid')", [
+    legacyUid,
+  ]);
+  await as(
+    "authenticated",
+    legacyUid,
+    "INSERT INTO user_places(user_id,map_id,name,address,note,source_place_id) SELECT $1,id,'Old pizza name','Old address','Keep me',1 FROM user_maps WHERE user_id=$1",
+    [legacyUid],
+  );
+  assert.equal(
+    (await as("authenticated", legacyUid, "SELECT import_starter_pack() AS n")).rows[0].n,
+    49,
+  );
+  assert.equal(
+    (await as("authenticated", legacyUid, "SELECT note FROM user_places WHERE source_place_id=1"))
+      .rows[0].note,
+    "Keep me",
+  );
+  assert.equal(
+    (await as("authenticated", legacyUid, "SELECT count(*)::int AS n FROM user_place_reels"))
+      .rows[0].n,
+    50,
+  );
+});
