@@ -5,7 +5,7 @@ import "./landing.css";
 import type { MapBase, MapPin } from "./GoogleMapView";
 
 // Free vector tiles, no key, no quota to blow: https://openfreemap.org
-const STYLE_URL = (import.meta.env["VITE_OSM_STYLE_URL"] as string | undefined) || "https://tiles.openfreemap.org/styles/positron";
+const STYLE_URL = (import.meta.env["VITE_OSM_STYLE_URL"] as string | undefined) || "https://tiles.openfreemap.org/styles/liberty";
 
 interface Props {
   pins: MapPin[];

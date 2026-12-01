@@ -114,9 +114,6 @@ function LandingPage() {
             unreel<span>↗</span>
             <span className="l-beta">Public beta</span>
           </Link>
-          <span className="l-loc">
-            <MapPin size={14} /> San Francisco
-          </span>
           <div className="l-tools">
             <button type="button" className="l-glass" aria-label="Replay animated opening" onClick={() => setOpening(true)}>
               <RotateCcw size={17} />
@@ -127,7 +124,6 @@ function LandingPage() {
           </div>
         </div>
         <div className="intro-content">
-          <p className="l-eyebrow">Less scrolling. More going.</p>
           <h1>
             Your feed.
             <span>Your next adventure.</span>
