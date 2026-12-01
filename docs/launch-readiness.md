@@ -10,6 +10,7 @@
 - Manual venue search, confirmed pin/reel save, private map rendering and account JSON export verified in the deployed app.
 - Automatic import tested with a public Instagram post: Q Specialty Coffee, 3490 California St, San Francisco. Provider response time exceeded the original short timeout; the bounded timeout and output budget were corrected, and a clear manual fallback remains available.
 - Optional digest removed. The daily authenticated cron only prunes operational data; it sends no email or webhook.
+- Published app API checks pass: anonymous export rejected, authenticated export complete, wrong-password deletion rejected, correct-password deletion removes the account and uploads, and the deleted session is immediately rejected.
 
 ## Current registration gate
 

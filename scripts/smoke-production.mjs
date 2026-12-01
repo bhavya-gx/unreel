@@ -3,6 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { readFile, writeFile, unlink, readdir } from "node:fs/promises";
 import { toJSON, fromCrossJSON } from "seroval";
+import { createDefaultSerovalPlugins } from "@tanstack/router-core/ssr/client";
 import { randomUUID, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 process.loadEnvFile(".env.production.local");
@@ -105,7 +106,7 @@ if (mode === "setup") {
         body: JSON.stringify(toJSON({ data })),
       });
       const body = await response.json();
-      return fromCrossJSON(body);
+      return fromCrossJSON(body, { refs: new Map(), plugins: createDefaultSerovalPlugins() });
     }
     assert.ok((await call("exportAccount", undefined, "")).error, "Anonymous export must fail");
     const exported = await call("exportAccount");
