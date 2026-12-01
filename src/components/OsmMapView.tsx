@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Map as MlMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./landing.css";
-import type { MapBase, MapPin } from "./GoogleMapView";
+import type { MapBase, MapPin } from "./map-types";
 
 // Free vector tiles, no key, no quota to blow: https://openfreemap.org
 const STYLE_URL = (import.meta.env["VITE_OSM_STYLE_URL"] as string | undefined) || "https://tiles.openfreemap.org/styles/liberty";

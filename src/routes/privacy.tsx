@@ -28,12 +28,15 @@ function Privacy() {
       <p>
         Supabase hosts authentication, the database and uploads. Vercel hosts the application and
         operational logs. When you submit a public reel link, Firecrawl may retrieve its page text
-        and Google Gemini may process that text to suggest a venue. Google Maps services handle
-        place searches and routing when configured. OpenStreetMap services provide the fallback for
-        public venue searches; private home-address search is disabled when that fallback is active.
-        Map tiles come from Google or OpenFreeMap. These providers receive the information needed
-        for the requested service, which can include IP addresses and map coordinates. Do not submit
-        confidential content or private social links.
+        and Google Gemini may process that text to suggest a venue. These optional providers run
+        only after their free plans are verified. Free Gemini processing may be used by Google to
+        improve its products; do not submit confidential text. Google sign-in shares your basic
+        profile and verified email with Supabase. Unreel does not request access to your Gmail,
+        Drive or contacts. OpenStreetMap Nominatim handles public venue searches, with caching
+        and an app-wide rate limit. Private address search, bulk lookup, driving estimates and
+        new uploads are unavailable in this beta. Map tiles come from OpenFreeMap. Providers
+        receive the information needed for the requested service, which can include IP addresses
+        and map coordinates. Do not submit private social links or home addresses to search.
       </p>
       <p>
         Opening a reel on Instagram, TikTok or YouTube takes you to that provider. Embedded players

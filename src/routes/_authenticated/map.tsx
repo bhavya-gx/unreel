@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import MapView from "@/components/MapView";
 import { AddPlaceBar } from "@/components/AddPlaceBar";
@@ -9,7 +8,6 @@ import { UserPlaceSheet } from "@/components/UserPlaceSheet";
 import { HomeBases } from "@/components/HomeBases";
 import { ShareControls } from "@/components/ShareControls";
 import { signOut } from "@/lib/auth";
-import { driveTimes } from "@/lib/maps.functions";
 import {
   CATEGORIES,
   categoryColor,
@@ -30,12 +28,12 @@ export const Route = createFileRoute("/_authenticated/map")({
       {
         name: "description",
         content:
-          "Your own map: add places, rate them, keep photos and reels, and share it with friends.",
+          "Your own map: add places, rate them, keep notes and reels, and share it with friends.",
       },
       { property: "og:title", content: "My map - Unreel" },
       {
         property: "og:description",
-        content: "Add places, rate them, keep photos and reels, share with friends.",
+        content: "Add places, rate them, keep notes and reels, share with friends.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -45,13 +43,12 @@ export const Route = createFileRoute("/_authenticated/map")({
 });
 
 function MyMapPage() {
-  const getDriveTimes = useServerFn(driveTimes);
   const [map, setMap] = useState<UserMap | null>(null);
   const [places, setPlaces] = useState<UserPlace[]>([]);
   const [bases, setBases] = useState<HomeBase[]>([]);
   const [cat, setCat] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [drives, setDrives] = useState<Record<string, number | null>>({});
+  const drives: Record<string, number | null> = {};
   const [loading, setLoading] = useState(true);
 
   const reload = async () => {
@@ -70,32 +67,6 @@ function MyMapPage() {
       .catch((e: Error) => toast.error(e.message))
       .finally(() => setLoading(false));
   }, []);
-
-  const activeBase = bases.find((b) => b.is_active) ?? bases[0] ?? null;
-
-  useEffect(() => {
-    const located = places.filter((p) => p.lat != null && p.lon != null).slice(0, 25);
-    if (!activeBase || !located.length) {
-      setDrives({});
-      return;
-    }
-    let cancelled = false;
-    getDriveTimes({
-      data: {
-        origin: { lat: activeBase.lat, lon: activeBase.lon },
-        destinations: located.map((p) => ({ lat: p.lat!, lon: p.lon! })),
-      },
-    })
-      .then(
-        (mins) =>
-          !cancelled &&
-          setDrives(Object.fromEntries(located.map((p, i) => [p.id, mins[i] ?? null]))),
-      )
-      .catch(() => !cancelled && setDrives({}));
-    return () => {
-      cancelled = true;
-    };
-  }, [activeBase?.lat, activeBase?.lon, places.map((p) => `${p.id}:${p.lat}:${p.lon}`).join(",")]);
 
   const shown = useMemo(
     () => (cat ? places.filter((p) => p.category === cat) : places),

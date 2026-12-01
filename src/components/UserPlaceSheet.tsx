@@ -1,5 +1,5 @@
 import { safeReelLink } from "@/lib/reel-url";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   addReel,
@@ -13,7 +13,6 @@ import {
   reelEmbedUrl,
   signedUrl,
   updatePlace,
-  uploadMedia,
   type PlaceMedia,
   type PlaceReel,
   type UserPlace,
@@ -43,7 +42,6 @@ export function UserPlaceSheet({
   const [loadedEmbeds, setLoadedEmbeds] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [review, setReview] = useState("");
-  const fileInput = useRef<HTMLInputElement | null>(null);
 
   const load = async (id: string) => {
     const [m, r] = await Promise.all([fetchMedia([id]), fetchReels([id])]);
@@ -222,32 +220,8 @@ export function UserPlaceSheet({
       <section className="mt-5">
         <h3 className="text-sm font-semibold text-ink">Photos and videos</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Private uploads: JPG, PNG, WebP, MP4 or WebM, up to 10 MB each and 100 files per account.
+          New uploads are paused in the free beta. Existing uploads remain available; you can still attach reel links.
         </p>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-          className="hidden"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            try {
-              await uploadMedia(place.id, file);
-              await load(place.id);
-              toast.success("Uploaded");
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Upload failed");
-            }
-            e.target.value = "";
-          }}
-        />
-        <button
-          onClick={() => fileInput.current?.click()}
-          className="mt-2 min-h-11 rounded-full border border-border px-4 text-sm font-semibold text-ink"
-        >
-          Add photo or video
-        </button>
         {media.length > 0 && (
           <div className="mt-2 grid grid-cols-3 gap-2">
             {media.map((m) => (

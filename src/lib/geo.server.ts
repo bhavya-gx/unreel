@@ -1,9 +1,5 @@
-import { adminDb, requestBudget, vendorFetch, readVendorJson } from "@/lib/security.server";
-// Geocoding, place search and drive times with no vendor lock-in.
-// Uses Google (Places, Geocoding, Routes) when GOOGLE_MAPS_API_KEY is set,
-// otherwise free OpenStreetMap services: Nominatim for search and OSRM for drive times.
-// The OSM services ask for a real User-Agent and at most one request per second.
-
+import { adminDb, vendorFetch, readVendorJson } from "@/lib/security.server";
+// Free beta: no Google Maps or routing requests, even when old keys remain in env.
 const UA = "Unreel/0.1 (open source beta; https://github.com/bhavya-gx/unreel)";
 // Bay Area bias for Nominatim: left,top,right,bottom. Not a hard bound.
 const BAY_AREA_VIEWBOX = "-123.2,38.3,-121.5,37.0";
@@ -16,8 +12,8 @@ export interface GeoHit {
   lon: number;
 }
 
-export function geoProvider(): "google" | "osm" {
-  return process.env["GOOGLE_MAPS_API_KEY"] ? "google" : "osm";
+export function geoProvider(): "osm" {
+  return "osm";
 }
 
 async function osmThrottle() {
@@ -52,39 +48,8 @@ function nominatimHit(r: NominatimRow): GeoHit {
   };
 }
 
-interface GooglePlace {
-  id: string;
-  displayName?: { text?: string };
-  formattedAddress?: string;
-  location?: { latitude: number; longitude: number };
-}
-
-/** Business or address search. */
+/** User-submitted public venue search only. No autocomplete or bulk/private queries. */
 export async function searchPlaces(query: string, limit = 6): Promise<GeoHit[]> {
-  const key = process.env["GOOGLE_MAPS_API_KEY"];
-  if (key) {
-    const res = await vendorFetch("https://places.googleapis.com/v1/places:searchText", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location",
-      },
-      body: JSON.stringify({ textQuery: query, maxResultCount: limit }),
-    });
-    if (!res.ok) throw new Error(`Place search is temporarily unavailable [${res.status}]`);
-    const json = (await readVendorJson(res)) as { places?: GooglePlace[] };
-    return (json.places ?? [])
-      .filter((p) => p.location)
-      .map((p) => ({
-        id: p.id,
-        name: p.displayName?.text ?? p.formattedAddress ?? query,
-        address: p.formattedAddress ?? "",
-        lat: p.location!.latitude,
-        lon: p.location!.longitude,
-      }));
-  }
-
   const cacheKey = `${limit}:${query.trim().toLowerCase()}`;
   const cached = await adminDb
     .from("geocode_cache")
@@ -103,7 +68,7 @@ export async function searchPlaces(query: string, limit = 6): Promise<GeoHit[]> 
     viewbox: BAY_AREA_VIEWBOX,
     bounded: "0",
   });
-  const res = await vendorFetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+  const res = await vendorFetch(`${process.env["NOMINATIM_SEARCH_URL"] || "https://nominatim.openstreetmap.org/search"}?${params}`, {
     headers: { "User-Agent": UA, "Accept-Language": "en" },
   });
   if (!res.ok) throw new Error(`Place search failed [${res.status}]`);
@@ -115,92 +80,13 @@ export async function searchPlaces(query: string, limit = 6): Promise<GeoHit[]> 
   return hits;
 }
 
-/** One address to coordinates. */
-export async function geocodeOne(address: string): Promise<GeoHit | null> {
-  const key = process.env["GOOGLE_MAPS_API_KEY"];
-  if (key) {
-    const res = await vendorFetch(
-      `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${key}`,
-    );
-    if (!res.ok) throw new Error(`Geocoding failed [${res.status}]`);
-    const json = (await readVendorJson(res)) as {
-      results?: {
-        place_id: string;
-        formatted_address: string;
-        geometry: { location: { lat: number; lng: number } };
-      }[];
-    };
-    const hit = json.results?.[0];
-    if (!hit) return null;
-    return {
-      id: hit.place_id,
-      name: address,
-      address: hit.formatted_address,
-      lat: hit.geometry.location.lat,
-      lon: hit.geometry.location.lng,
-    };
-  }
-  const hits = await searchPlaces(address, 1);
-  return hits[0] ? { ...hits[0], name: address } : null;
+/** Private addresses, bulk geocoding and route matrices are unavailable in the free beta. */
+export async function geocodeOne(_address: string): Promise<GeoHit | null> {
+  throw new Error("Bulk address lookup is unavailable. Search for one public venue at a time.");
 }
-
-/** Driving minutes from one origin to many destinations. null where no route. */
 export async function driveMinutes(
-  origin: { lat: number; lon: number },
-  destinations: { lat: number; lon: number }[],
+  _origin: { lat: number; lon: number },
+  _destinations: { lat: number; lon: number }[],
 ): Promise<(number | null)[]> {
-  const out: (number | null)[] = destinations.map(() => null);
-  if (!destinations.length) return out;
-  const key = process.env["GOOGLE_MAPS_API_KEY"];
-  if (key) {
-    const res = await vendorFetch(
-      "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": key,
-          "X-Goog-FieldMask": "originIndex,destinationIndex,duration,condition",
-        },
-        body: JSON.stringify({
-          origins: [
-            { waypoint: { location: { latLng: { latitude: origin.lat, longitude: origin.lon } } } },
-          ],
-          destinations: destinations.map((d) => ({
-            waypoint: { location: { latLng: { latitude: d.lat, longitude: d.lon } } },
-          })),
-          travelMode: "DRIVE",
-        }),
-      },
-    );
-    if (!res.ok) throw new Error(`Drive times failed [${res.status}]`);
-    const rows = (await readVendorJson(res)) as {
-      destinationIndex: number;
-      duration?: string;
-      condition?: string;
-    }[];
-    for (const row of rows) {
-      if (row.condition && row.condition !== "ROUTE_EXISTS") continue;
-      const seconds = Number(String(row.duration ?? "").replace("s", ""));
-      if (Number.isFinite(seconds))
-        out[row.destinationIndex] = Math.max(1, Math.round(seconds / 60));
-    }
-    return out;
-  }
-
-  // Private origin coordinates must not be sent to the public OSRM demo.
-  if (process.env["ALLOW_PUBLIC_OSRM"] !== "true") return out;
-  await requestBudget("osrm", "application", 20, 20);
-  const coords = [origin, ...destinations].map((c) => `${c.lon},${c.lat}`).join(";");
-  const res = await vendorFetch(
-    `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=duration`,
-    { headers: { "User-Agent": UA } },
-  );
-  if (!res.ok) throw new Error(`Drive times failed [${res.status}]`);
-  const json = (await readVendorJson(res)) as { code: string; durations?: (number | null)[][] };
-  if (json.code !== "Ok" || !json.durations?.[0]) return out;
-  json.durations[0].slice(1).forEach((seconds, i) => {
-    if (typeof seconds === "number") out[i] = Math.max(1, Math.round(seconds / 60));
-  });
-  return out;
+  throw new Error("Driving estimates are unavailable. Open the place in Maps for directions.");
 }

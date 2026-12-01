@@ -1,3 +1,4 @@
+import { hasRecentOAuth } from "./recent-auth";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -116,18 +117,32 @@ export const exportAccount = createServerFn({ method: "POST" })
 
 export const deleteAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ confirmation: z.literal("DELETE"), password: z.string().min(1).max(128) }))
+  .validator(
+    z.object({
+      confirmation: z.literal("DELETE"),
+      password: z.string().min(1).max(128).optional(),
+    }),
+  )
   .handler(async ({ data, context }) => {
     await requestBudget("delete-account", context.userId, 5, 30, 3600);
     const current = await context.supabase.auth.getUser();
     const email = current.data.user?.email;
     if (!email) throw new Error("Sign in again before deleting your account.");
-    const reauth = await context.supabase.auth.signInWithPassword({
-      email,
-      password: data.password,
-    });
-    if (reauth.error || reauth.data.user?.id !== context.userId)
-      throw new Error("Your password was not accepted.");
+    if (data.password) {
+      const reauth = await context.supabase.auth.signInWithPassword({
+        email,
+        password: data.password,
+      });
+      if (reauth.error || reauth.data.user?.id !== context.userId)
+        throw new Error("Your password was not accepted.");
+    } else if (
+      !current.data.user?.identities?.some((identity) => identity.provider === "google") ||
+      !hasRecentOAuth(context.claims)
+    ) {
+      throw new Error(
+        "Verify your Google account again, then confirm deletion within five minutes.",
+      );
+    }
     await removeFiles(context.userId);
     const result = await adminDb.auth.admin.deleteUser(context.userId);
     if (result.error)
