@@ -5,9 +5,12 @@ import { resolveReelPlace, type ReelPlaceGuess } from "@/lib/reels.functions";
 import { searchAddresses } from "@/lib/maps.functions";
 import { addPlace, addReel } from "@/lib/user-map";
 import { track } from "@/lib/track";
+import OsmMapView from "@/components/OsmMapView";
 import { sendFeedback } from "@/components/FeedbackWidget";
 
 const GOOGLE_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
+// Same rule as the main map: VITE_MAP_PROVIDER=osm means free OpenFreeMap everywhere, Google only when it is allowed.
+const USE_GOOGLE = !!GOOGLE_KEY && import.meta.env["VITE_MAP_PROVIDER"] !== "osm";
 
 export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => void }) {
   const resolve = useServerFn(resolveReelPlace);
@@ -169,13 +172,20 @@ export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => 
             />
           </label>
 
-          {coords && GOOGLE_KEY && (
+          {coords && USE_GOOGLE && (
             <img
               src={`https://maps.googleapis.com/maps/api/staticmap?center=${coords.lat},${coords.lon}&zoom=15&size=560x180&scale=2&markers=color:0xFF2D78%7C${coords.lat},${coords.lon}&key=${GOOGLE_KEY}`}
               alt={`Map preview for ${name}`}
               loading="lazy"
               className="h-24 w-full rounded-2xl object-cover"
             />
+          )}
+          {coords && !USE_GOOGLE && (
+            <div className="h-32 w-full overflow-hidden rounded-2xl border border-border" aria-label={`Map preview for ${name}`}>
+              <OsmMapView
+                pins={[{ id: "preview", lat: coords.lat, lon: coords.lon, emoji: guess?.emoji ?? "📍", name, color: "#FF2D78" }]}
+              />
+            </div>
           )}
 
           <div className="flex gap-2">
