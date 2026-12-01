@@ -62,26 +62,32 @@ interface GooglePlace {
 export async function searchPlaces(query: string, limit = 6): Promise<GeoHit[]> {
   const key = process.env["GOOGLE_MAPS_API_KEY"];
   if (key) {
-    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location",
-      },
-      body: JSON.stringify({ textQuery: query, maxResultCount: limit }),
-    });
-    if (!res.ok) throw new Error(`Place search failed [${res.status}]: ${(await res.text()).slice(0, 200)}`);
-    const json = (await res.json()) as { places?: GooglePlace[] };
-    return (json.places ?? [])
-      .filter((p) => p.location)
-      .map((p) => ({
-        id: p.id,
-        name: p.displayName?.text ?? p.formattedAddress ?? query,
-        address: p.formattedAddress ?? "",
-        lat: p.location!.latitude,
-        lon: p.location!.longitude,
-      }));
+    try {
+      const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": key,
+          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location",
+        },
+        body: JSON.stringify({ textQuery: query, maxResultCount: limit }),
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!res.ok) throw new Error(`[${res.status}] ${(await res.text()).slice(0, 200)}`);
+      const json = (await res.json()) as { places?: GooglePlace[] };
+      return (json.places ?? [])
+        .filter((p) => p.location)
+        .map((p) => ({
+          id: p.id,
+          name: p.displayName?.text ?? p.formattedAddress ?? query,
+          address: p.formattedAddress ?? "",
+          lat: p.location!.latitude,
+          lon: p.location!.longitude,
+        }));
+    } catch (e) {
+      // A key problem (API not enabled, quota hit) must not break the lookup: fall back to the free search.
+      console.error(`[geo] Google place search failed, using OpenStreetMap: ${e instanceof Error ? e.message : e}`);
+    }
   }
 
   await osmThrottle();
