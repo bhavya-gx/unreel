@@ -68,6 +68,13 @@ function LandingPage() {
 
   const colors = useMemo(() => Object.fromEntries(data.categories.map((c) => [c.key, c.color])), [data.categories]);
   const places = useMemo(() => (cat ? data.places.filter((p) => p.cat === cat) : data.places), [data.places, cat]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const picked = data.places.find((p) => String(p.id) === selectedId) ?? null;
   const countFor = (key: string) => data.places.filter((p) => p.cat === key).length;
 
@@ -243,38 +250,97 @@ function LandingPage() {
       {picked && (() => {
         const v = verdictMeta(picked.verdict);
         const q = encodeURIComponent(`${picked.name} ${picked.addr}`);
+        const tint = `${colors[picked.cat] ?? "#FF2D78"}1f`;
+        const eats = /food|bar|drink|nightlife/i.test(picked.cat);
+        const name = encodeURIComponent(picked.name);
+        const shareIt = async () => {
+          const url = `https://www.google.com/maps/search/?api=1&query=${q}`;
+          try {
+            if (navigator.share) await navigator.share({ title: picked.name, text: picked.addr, url });
+            else await navigator.clipboard.writeText(url);
+          } catch {
+            // cancelled
+          }
+        };
         return (
-          <aside className="place-sheet" role="dialog" aria-label={picked.name}>
-            <button type="button" className="place-sheet-close" aria-label="Close" onClick={() => setSelectedId(null)}>
-              <X size={16} />
-            </button>
-            <div className="place-sheet-head">
-              <span className="place-emoji" style={{ backgroundColor: `${colors[picked.cat] ?? "#FF2D78"}1f` }}>
-                {picked.emoji}
-              </span>
-              <div>
-                <strong>{picked.name}</strong>
-                <small>{picked.addr}</small>
+          <>
+            <div className="place-scrim" onClick={() => setSelectedId(null)} aria-hidden />
+            <aside className="place-sheet" role="dialog" aria-label={picked.name}>
+              <div className="place-sheet-grip" aria-hidden />
+              <header className="place-sheet-top">
+                <span className="place-emoji" style={{ backgroundColor: tint }}>
+                  {picked.emoji}
+                </span>
+                <div className="place-sheet-title">
+                  <strong>{picked.name}</strong>
+                  {(picked.rating || picked.reviews) && (
+                    <small>
+                      ★ {picked.rating}
+                      {picked.reviews ? ` · ${picked.reviews} reviews` : ""}
+                    </small>
+                  )}
+                </div>
+                <button type="button" className="place-icon" aria-label="Share place" onClick={shareIt}>
+                  <Share2 size={16} />
+                </button>
+                <button type="button" className="place-icon" aria-label="Close" onClick={() => setSelectedId(null)}>
+                  <X size={17} />
+                </button>
+              </header>
+              <div className="place-sheet-body">
                 <span className={`place-verdict ${v.className}`}>{v.label}</span>
+                <p className="place-sheet-addr">{picked.addr}</p>
+                {picked.consensus && <p className="place-sheet-lead">{picked.consensus}</p>}
+                <dl className="place-facts">
+                  {picked.when && (
+                    <div>
+                      <dt>When to go</dt>
+                      <dd>{picked.when}</dd>
+                    </div>
+                  )}
+                  {picked.price && (
+                    <div>
+                      <dt>Price</dt>
+                      <dd>{picked.price}</dd>
+                    </div>
+                  )}
+                  {picked.note && (
+                    <div>
+                      <dt>Note</dt>
+                      <dd>{picked.note}</dd>
+                    </div>
+                  )}
+                </dl>
+                {eats && (
+                  <div className="place-box">
+                    <span className="place-box-label">Smart booking</span>
+                    {picked.when && <p>{picked.when}</p>}
+                    <a className="place-pink" href={`https://www.opentable.com/s?term=${name}`} target="_blank" rel="noreferrer">
+                      Reserve on OpenTable
+                    </a>
+                    <a className="place-ghost" href={`https://resy.com/cities/sf?query=${name}`} target="_blank" rel="noreferrer">
+                      Find it on Resy
+                    </a>
+                  </div>
+                )}
+                <div className="place-box">
+                  <span className="place-box-label">Keep it</span>
+                  <p>Save this to your own map with your notes, photos and the reel that sent you.</p>
+                  <Link to={session ? "/map" : "/auth"} className="place-dark">
+                    {session ? "Open my map" : "Start my map, free"}
+                  </Link>
+                </div>
+                <div className="place-card-actions">
+                  <a href={`https://www.google.com/maps/dir/?api=1&destination=${picked.lat},${picked.lon}`} target="_blank" rel="noreferrer">
+                    Directions
+                  </a>
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${q}`} target="_blank" rel="noreferrer">
+                    Open in Google Maps
+                  </a>
+                </div>
               </div>
-            </div>
-            {(picked.rating || picked.price) && (
-              <p className="place-sheet-meta">
-                {[picked.rating ? `★ ${picked.rating}${picked.reviews ? ` (${picked.reviews})` : ""}` : null, picked.price].filter(Boolean).join("  ·  ")}
-              </p>
-            )}
-            {picked.consensus && <p className="place-sheet-text">{picked.consensus}</p>}
-            {picked.when && <p className="place-sheet-text"><b>When to go:</b> {picked.when}</p>}
-            {picked.note && <p className="place-sheet-text">{picked.note}</p>}
-            <div className="place-card-actions">
-              <a href={`https://www.google.com/maps/dir/?api=1&destination=${picked.lat},${picked.lon}`} target="_blank" rel="noreferrer">
-                Directions
-              </a>
-              <a href={`https://www.google.com/maps/search/?api=1&query=${q}`} target="_blank" rel="noreferrer">
-                Open in Google Maps
-              </a>
-            </div>
-          </aside>
+            </aside>
+          </>
         );
       })()}
 
