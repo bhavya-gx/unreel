@@ -1,3 +1,4 @@
+import { safeReelLink } from "@/lib/reel-url";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -39,6 +40,7 @@ export function UserPlaceSheet({
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [reels, setReels] = useState<PlaceReel[]>([]);
   const [reelUrl, setReelUrl] = useState("");
+  const [loadedEmbeds, setLoadedEmbeds] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [review, setReview] = useState("");
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -47,7 +49,9 @@ export function UserPlaceSheet({
     const [m, r] = await Promise.all([fetchMedia([id]), fetchReels([id])]);
     setMedia(m);
     setReels(r);
-    const entries = await Promise.all(m.map(async (item) => [item.id, (await signedUrl(item.path)) ?? ""] as const));
+    const entries = await Promise.all(
+      m.map(async (item) => [item.id, (await signedUrl(item.path)) ?? ""] as const),
+    );
     setUrls(Object.fromEntries(entries));
   };
 
@@ -55,7 +59,11 @@ export function UserPlaceSheet({
     if (!place) return;
     setNote(place.note ?? "");
     setReview(place.review ?? "");
-    load(place.id);
+    setLoadedEmbeds([]);
+    setMedia([]);
+    setReels([]);
+    setUrls({});
+    void load(place.id).catch(() => toast.error("Could not load this place. Please reopen it."));
   }, [place?.id]);
 
   if (!place) return null;
@@ -94,16 +102,27 @@ export function UserPlaceSheet({
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg font-bold text-ink">{place.name}</h2>
           <p className="truncate text-xs text-muted-foreground">{place.address}</p>
-          {driveMinutes != null && <p className="mt-0.5 text-xs text-muted-foreground">🚗 {driveMinutes} min drive</p>}
+          {driveMinutes != null && (
+            <p className="mt-0.5 text-xs text-muted-foreground">🚗 {driveMinutes} min drive</p>
+          )}
         </div>
-        <button onClick={onClose} aria-label="Close" className="grid size-11 place-items-center rounded-full border border-border text-ink">
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="grid size-11 place-items-center rounded-full border border-border text-ink"
+        >
           ✕
         </button>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button
-          onClick={() => save({ visited: !place.visited, visited_on: place.visited ? null : new Date().toISOString().slice(0, 10) })}
+          onClick={() =>
+            save({
+              visited: !place.visited,
+              visited_on: place.visited ? null : new Date().toISOString().slice(0, 10),
+            })
+          }
           aria-pressed={place.visited}
           className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
             place.visited ? "border-ink bg-ink text-background" : "border-border text-ink"
@@ -119,7 +138,10 @@ export function UserPlaceSheet({
         >
           Open in Maps
         </a>
-        <button onClick={share} className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold text-ink">
+        <button
+          onClick={share}
+          className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold text-ink"
+        >
           Share
         </button>
       </div>
@@ -174,6 +196,7 @@ export function UserPlaceSheet({
         <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
           Your review
           <textarea
+            maxLength={2000}
             value={review}
             onChange={(e) => setReview(e.target.value)}
             onBlur={() => review !== (place.review ?? "") && save({ review })}
@@ -186,6 +209,7 @@ export function UserPlaceSheet({
         <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
           Private note
           <textarea
+            maxLength={2000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onBlur={() => note !== (place.note ?? "") && save({ note })}
@@ -197,10 +221,13 @@ export function UserPlaceSheet({
 
       <section className="mt-5">
         <h3 className="text-sm font-semibold text-ink">Photos and videos</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Private uploads: JPG, PNG, WebP, MP4 or WebM, up to 10 MB each and 100 files per account.
+        </p>
         <input
           ref={fileInput}
           type="file"
-          accept="image/*,video/*"
+          accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
           className="hidden"
           onChange={async (e) => {
             const file = e.target.files?.[0];
@@ -228,12 +255,20 @@ export function UserPlaceSheet({
                 {m.kind === "video" ? (
                   <video src={urls[m.id]} controls className="h-24 w-full object-cover" />
                 ) : (
-                  <img src={urls[m.id]} alt={m.caption ?? place.name} className="h-24 w-full object-cover" />
+                  <img
+                    src={urls[m.id]}
+                    alt={m.caption ?? place.name}
+                    className="h-24 w-full object-cover"
+                  />
                 )}
                 <button
                   onClick={async () => {
-                    await deleteMedia(m);
-                    load(place.id);
+                    try {
+                      await deleteMedia(m);
+                      await load(place.id);
+                    } catch (e) {
+                      toast.error((e as Error).message);
+                    }
                   }}
                   aria-label="Delete"
                   className="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-background/90 text-xs"
@@ -253,6 +288,8 @@ export function UserPlaceSheet({
             value={reelUrl}
             onChange={(e) => setReelUrl(e.target.value)}
             placeholder="Paste a reel link"
+            aria-label="Add a reel link"
+            maxLength={2048}
             className="min-h-11 min-w-0 flex-1 rounded-full border border-border bg-background px-4 text-sm text-ink"
           />
           <button
@@ -276,17 +313,48 @@ export function UserPlaceSheet({
             const embed = reelEmbedUrl(r.url, r.provider);
             return (
               <li key={r.id} className="overflow-hidden rounded-2xl border border-border">
-                {embed ? (
-                  <iframe src={embed} title={r.title ?? r.url} className="h-64 w-full" allowFullScreen loading="lazy" />
+                {embed && loadedEmbeds.includes(r.id) ? (
+                  <iframe
+                    src={embed}
+                    title={r.title ?? r.url}
+                    className="h-64 w-full"
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
+                  />
                 ) : (
-                  <a href={r.url} target="_blank" rel="noreferrer" className="block truncate p-3 text-sm text-ink">
-                    {r.url}
-                  </a>
+                  <div className="p-3 text-sm">
+                    {safeReelLink(r.url) ? (
+                      <a
+                        href={safeReelLink(r.url)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block break-all underline"
+                      >
+                        Open reel on {r.provider}
+                      </a>
+                    ) : (
+                      <p>This old link is not supported. Remove it and add a public video link.</p>
+                    )}
+                    {embed && (
+                      <button
+                        className="mt-2 min-h-11 underline"
+                        onClick={() => setLoadedEmbeds((ids) => [...ids, r.id])}
+                      >
+                        Load player (connects to {r.provider})
+                      </button>
+                    )}
+                  </div>
                 )}
                 <button
                   onClick={async () => {
-                    await deleteReel(r.id);
-                    load(place.id);
+                    try {
+                      await deleteReel(r.id);
+                      await load(place.id);
+                    } catch (e) {
+                      toast.error((e as Error).message);
+                    }
                   }}
                   className="min-h-11 w-full border-t border-border text-xs font-semibold text-muted-foreground"
                 >
@@ -301,9 +369,13 @@ export function UserPlaceSheet({
       <button
         onClick={async () => {
           if (!confirm(`Remove ${place.name} from your map?`)) return;
-          await deletePlace(place.id);
-          onClose();
-          onChanged();
+          try {
+            await deletePlace(place.id);
+            onClose();
+            onChanged();
+          } catch (e) {
+            toast.error((e as Error).message);
+          }
         }}
         className="mt-6 min-h-11 w-full rounded-full border border-border text-sm font-semibold text-muted-foreground"
       >

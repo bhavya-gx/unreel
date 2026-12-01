@@ -7,6 +7,7 @@ import { AddPlaceBar } from "@/components/AddPlaceBar";
 import { AddFromReel } from "@/components/AddFromReel";
 import { UserPlaceSheet } from "@/components/UserPlaceSheet";
 import { HomeBases } from "@/components/HomeBases";
+import { ShareControls } from "@/components/ShareControls";
 import { signOut } from "@/lib/auth";
 import { driveTimes } from "@/lib/maps.functions";
 import {
@@ -16,7 +17,6 @@ import {
   fetchMyMap,
   fetchPlaces,
   importStarterPack,
-  updateMap,
   type HomeBase,
   type UserMap,
   type UserPlace,
@@ -26,9 +26,17 @@ export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({
     meta: [
       { title: "My map - Unreel" },
-      { name: "description", content: "Your own map: add places, rate them, keep photos and reels, and share it with friends." },
+      { name: "robots", content: "noindex, nofollow" },
+      {
+        name: "description",
+        content:
+          "Your own map: add places, rate them, keep photos and reels, and share it with friends.",
+      },
       { property: "og:title", content: "My map - Unreel" },
-      { property: "og:description", content: "Add places, rate them, keep photos and reels, share with friends." },
+      {
+        property: "og:description",
+        content: "Add places, rate them, keep photos and reels, share with friends.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -49,7 +57,10 @@ function MyMapPage() {
   const reload = async () => {
     const m = await fetchMyMap();
     setMap(m);
-    const [p, b] = await Promise.all([m ? fetchPlaces(m.id) : Promise.resolve([]), fetchHomeBases()]);
+    const [p, b] = await Promise.all([
+      m ? fetchPlaces(m.id) : Promise.resolve([]),
+      fetchHomeBases(),
+    ]);
     setPlaces(p);
     setBases(b);
   };
@@ -64,45 +75,52 @@ function MyMapPage() {
 
   useEffect(() => {
     const located = places.filter((p) => p.lat != null && p.lon != null).slice(0, 25);
-    if (!activeBase || !located.length) return;
+    if (!activeBase || !located.length) {
+      setDrives({});
+      return;
+    }
+    let cancelled = false;
     getDriveTimes({
       data: {
         origin: { lat: activeBase.lat, lon: activeBase.lon },
         destinations: located.map((p) => ({ lat: p.lat!, lon: p.lon! })),
       },
     })
-      .then((mins) => setDrives(Object.fromEntries(located.map((p, i) => [p.id, mins[i] ?? null]))))
-      .catch(() => setDrives({}));
-  }, [activeBase?.id, places.length]);
+      .then(
+        (mins) =>
+          !cancelled &&
+          setDrives(Object.fromEntries(located.map((p, i) => [p.id, mins[i] ?? null]))),
+      )
+      .catch(() => !cancelled && setDrives({}));
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBase?.lat, activeBase?.lon, places.map((p) => `${p.id}:${p.lat}:${p.lon}`).join(",")]);
 
-  const shown = useMemo(() => (cat ? places.filter((p) => p.category === cat) : places), [places, cat]);
+  const shown = useMemo(
+    () => (cat ? places.filter((p) => p.category === cat) : places),
+    [places, cat],
+  );
   const selected = places.find((p) => p.id === selectedId) ?? null;
-
-  const shareMap = async () => {
-    if (!map) return;
-    if (map.visibility !== "shared") {
-      await updateMap(map.id, { visibility: "shared" });
-      setMap({ ...map, visibility: "shared" });
-    }
-    const url = `${window.location.origin}/m/${map.share_id}`;
-    if (navigator.share) await navigator.share({ title: map.title, url }).catch(() => {});
-    else {
-      await navigator.clipboard.writeText(url);
-      toast.success("Share link copied");
-    }
-  };
 
   return (
     <main className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
         <h1 className="mr-auto text-lg font-bold text-ink">{map?.title ?? "Unreel"}</h1>
-        <Link to="/" className="grid min-h-11 place-items-center rounded-full border border-border px-4 text-sm font-semibold text-ink">
+        <Link
+          to="/"
+          className="grid min-h-11 place-items-center rounded-full border border-border px-4 text-sm font-semibold text-ink"
+        >
           Explore
         </Link>
-        <button onClick={shareMap} className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-background">
-          Share my map
-        </button>
-        <button onClick={signOut} className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold text-ink">
+        {map && <ShareControls map={map} onChange={setMap} />}
+        <Link to="/settings" className="min-h-11 grid place-items-center px-3 text-sm">
+          Account
+        </Link>
+        <button
+          onClick={signOut}
+          className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold text-ink"
+        >
           Sign out
         </button>
       </header>
@@ -163,7 +181,9 @@ function MyMapPage() {
             <p className="text-sm text-muted-foreground">Loading your map…</p>
           ) : places.length === 0 ? (
             <div className="rounded-3xl border border-border bg-card p-5 text-center">
-              <p className="text-sm text-muted-foreground">Your map is empty. Search a place above, or start with our SF picks.</p>
+              <p className="text-sm text-muted-foreground">
+                Your map is empty. Search a place above, or start with our SF picks.
+              </p>
               <button
                 onClick={async () => {
                   try {
@@ -198,10 +218,14 @@ function MyMapPage() {
                         <span className="truncate text-sm font-semibold text-ink">{p.name}</span>
                         {p.visited && <span className="text-xs text-muted-foreground">✓</span>}
                       </span>
-                      <span className="block truncate text-xs text-muted-foreground">{p.address}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {p.address}
+                      </span>
                     </span>
                     {drives[p.id] != null && (
-                      <span className="shrink-0 text-xs text-muted-foreground">{drives[p.id]} min</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {drives[p.id]} min
+                      </span>
                     )}
                   </button>
                 </li>
@@ -213,7 +237,7 @@ function MyMapPage() {
 
       <UserPlaceSheet
         place={selected}
-        driveMinutes={selected ? drives[selected.id] ?? null : null}
+        driveMinutes={selected ? (drives[selected.id] ?? null) : null}
         onClose={() => setSelectedId(null)}
         onChanged={reload}
       />

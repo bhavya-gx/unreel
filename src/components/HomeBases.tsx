@@ -39,7 +39,7 @@ export function HomeBases({ bases, onChanged }: { bases: HomeBase[]; onChanged: 
     }
     setBusy(true);
     try {
-      const hits = await search({ data: { query: query.trim() } });
+      const hits = await search({ data: { query: query.trim(), purpose: "private" } });
       const hit = hits[0];
       if (!hit) throw new Error("No match for that address");
       if (editing) {

@@ -9,6 +9,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-events")({
         if (!secret || request.headers.get("x-hook-secret") !== secret) {
           return Response.json({ success: false, error: "Forbidden" }, { status: 403 });
         }
+        const { requestBudget, paidFeaturesEnabled } = await import("@/lib/security.server");
+        paidFeaturesEnabled();
+        await requestBudget("event-refresh", "cron", 1, 1, 3600);
         const { runIngest } = await import("@/lib/events.ingest.server");
         let trigger = "cron";
         try {
