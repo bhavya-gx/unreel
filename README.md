@@ -8,6 +8,10 @@ Paste a public Instagram, TikTok or YouTube link. Unreel uses available page tex
 
 Open source under MIT. Started in Lovable, now a plain TanStack Start app you can run anywhere.
 
+## Curated SF starter pack
+
+50 places across seven balanced categories, with original Instagram links, creator credit, verified address sources and visit notes. Browsing and importing presets uses stored data and no AI or scraping credits. See [the dataset and provenance](data/README.md).
+
 ## Public beta
 
 - Seats are capped at 75 once registration is opened. Database settings control daily reel allowances (currently 3 per user and 15 globally). The UI displays the actual configured allowance and reset time. Failed new attempts count; cache hits do not.
@@ -32,12 +36,12 @@ Open source under MIT. Started in Lovable, now a plain TanStack Start app you ca
 ```sh
 git clone https://github.com/bhavya-gx/unreel
 cd unreel
-npm install
+npm ci
 cp .env.example .env   # fill in the keys
 npm run dev
 ```
 
-Node 24 or newer. `npm run typecheck` and `npm run build` before a PR.
+Node 24 or newer. Follow the complete [self-hosting guide](docs/self-hosting.md) to configure your own database and Google login. See [contributing](CONTRIBUTING.md), [security reporting](SECURITY.md) and [credits](NOTICE.md).
 
 ## Deployment
 
@@ -56,7 +60,7 @@ Public Nominatim is an explicit opt-in (`ALLOW_PUBLIC_NOMINATIM=true`) for user-
 - Feedback and private support requests are available to the operator in Supabase. Review `support_requests` regularly until notification delivery is configured.
 - Arrange a free, recoverable backup and perform a restore test before broad promotion; do not enable paid backups. The repository schema and code are versioned; user data and uploads need separate backups. A local pre-migration application export is not a full database disaster-recovery backup.
 - Roll forward with a corrective migration if a release fails. Do not restore the old permissive sharing/cache policies. A Vercel rollback to old code will not restore compatibility with the new sharing API.
-- `scripts/smoke-production.mjs setup|verify|app|cleanup` performs an explicit integration check using two disposable accounts. The `app` mode also takes the HTTPS deployment origin and deletes its own first test account. Supply only the intended project's server credential. Always run cleanup. Never commit `.env*` files or backups.
+- Run `npm test` for isolated database/security checks. Historical production smoke fixtures predate the Google-only/no-new-upload beta and are not supported setup instructions. Never commit environment secrets or backups.
 
 See [launch readiness](docs/launch-readiness.md) for the current registration gate and the remaining operator configuration.
 
@@ -73,4 +77,4 @@ Free plans may stop service when limits are exhausted. Application caps alone ca
 
 ## License
 
-MIT. See `LICENSE`.
+Code: [MIT](LICENSE). Curated database: [ODbL with source attribution](data/README.md). Third-party fonts and media retain their own terms; see [NOTICE](NOTICE.md).

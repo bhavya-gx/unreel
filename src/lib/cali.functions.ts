@@ -22,7 +22,7 @@ export const getCaliData = createServerFn({ method: "GET" }).handler(
       await Promise.all([
         supabase.from("categories").select("key,label,color,sort_order").order("sort_order"),
         Promise.resolve({ data: [], error: null }),
-        supabase.from("places").select("*").order("id"),
+        supabase.from("places").select("*").eq("featured", true).order("id"),
         supabase.from("day_trips").select("*").order("id"),
         supabase.from("vintage_markets").select("*").order("id"),
         supabase.from("hidden_bars").select("*").order("id"),
