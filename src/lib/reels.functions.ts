@@ -56,6 +56,7 @@ async function scrape(url: string): Promise<string | null> {
   }
   const res = await fetch(FIRECRAWL_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(20000),
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true, waitFor: 2500 }),
   });
@@ -87,7 +88,37 @@ async function oembedTitle(url: string): Promise<string | null> {
 
 type VenueGuess = { venue: string | null; city: string | null; category: string; emoji: string };
 
-async function extractVenue(text: string): Promise<VenueGuess> {
+/**
+ * Most food and travel reels put the place on a pin line: "📍DreamBox Photos - 749 Jackson St, San Francisco".
+ * When it is there we can search it straight away instead of waiting on the model.
+ */
+export function pinFromCaption(text: string): { venue: string; query: string; address?: string } | null {
+  const m = text.match(/📍\s*([^\n]{3,200})/u);
+  if (!m) return null;
+  // Stop at the next emoji (💸 price, 🕐 hours...) or a markdown link.
+  const line = m[1]!.split(/\p{Extended_Pictographic}|\]\(|\s{3,}/u)[0]!.replace(/[*_#[\]]/g, "").trim();
+  if (line.length < 3) return null;
+  const venue = line.split(/\s+[-|·]\s+|,/)[0]!.trim();
+  if (!venue || /^\d/.test(venue)) return { venue: line, query: line };
+  // "Name - 749 Jackson St, ..." : keep the street part as a second search for the free geocoder.
+  const rest = line.slice(venue.length).replace(/^[\s,|·-]+/, "").trim();
+  return /^\d/.test(rest) ? { venue, query: line, address: rest } : { venue, query: line };
+}
+
+async function extractVenue(text: string, attempts = 2): Promise<VenueGuess> {
+  const fallback: VenueGuess = { venue: null, city: null, category: "other", emoji: "📍" };
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await extractVenueOnce(text);
+    } catch (e) {
+      // Gemini's response time swings from 2s to almost a minute for the same request; a quick retry is faster.
+      console.error(`[reels] Gemini attempt ${i + 1} failed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  return fallback;
+}
+
+async function extractVenueOnce(text: string): Promise<VenueGuess> {
   const fallback: VenueGuess = { venue: null, city: null, category: "other", emoji: "📍" };
   const key = process.env["GEMINI_API_KEY"];
   if (!key) {
@@ -96,6 +127,7 @@ async function extractVenue(text: string): Promise<VenueGuess> {
   }
   const res = await fetch(GEMINI_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(7000),
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({
       model: GEMINI_MODEL,
@@ -111,10 +143,7 @@ async function extractVenue(text: string): Promise<VenueGuess> {
       ],
     }),
   });
-  if (!res.ok) {
-    console.error(`[reels] Gemini failed [${res.status}]: ${(await res.text()).slice(0, 300)}`);
-    return fallback;
-  }
+  if (!res.ok) throw new Error(`[${res.status}] ${(await res.text()).slice(0, 300)}`);
   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const raw = json.choices?.[0]?.message?.content ?? "";
   const match = raw.match(/\{[\s\S]*\}/);
@@ -214,17 +243,31 @@ export const resolveReelPlace = createServerFn({ method: "POST" })
       );
     }
 
-    const page = await scrape(data.url);
+    const page = await scrape(data.url).catch((e: unknown) => {
+      console.error(`[reels] Firecrawl error for ${data.url}: ${e instanceof Error ? e.message : e}`);
+      return null;
+    });
     const caption = page ?? (await oembedTitle(data.url));
     if (!caption) {
       return { url: data.url, caption: null, venue: null, place: null, category: "other", emoji: "📍", cached: false, remaining: quota.remaining };
     }
-    const guess = await extractVenue(caption);
-    const place = guess.venue ? ((await searchPlaces(`${guess.venue} ${guess.city ?? data.cityHint}`, 1))[0] ?? null) : null;
+    const firstHit = (q: string) => searchPlaces(q, 1).then((r) => r[0] ?? null).catch(() => null);
+    const pin = pinFromCaption(caption);
+    // With a pin line, search it while the model only picks the category (one quick try, no retry).
+    const pinSearch = async () => {
+      if (!pin) return null;
+      const hit = await firstHit(pin.query);
+      if (hit || !pin.address) return hit;
+      const byAddress = await firstHit(pin.address);
+      return byAddress ? { ...byAddress, name: pin.venue } : null;
+    };
+    const [guess, pinPlace] = await Promise.all([extractVenue(caption, pin ? 1 : 2), pinSearch()]);
+    const venue = pin?.venue ?? guess.venue;
+    const place = pinPlace ?? (guess.venue ? await firstHit(`${guess.venue} ${guess.city ?? data.cityHint}`) : null);
     const result: CachedGuess = {
       url: data.url,
       caption: caption.slice(0, 300),
-      venue: guess.venue,
+      venue,
       place,
       category: guess.category,
       emoji: guess.emoji,

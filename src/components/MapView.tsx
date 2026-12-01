@@ -1,6 +1,7 @@
 import { useState } from "react";
 import GoogleMapView, { type MapBase, type MapPin } from "./GoogleMapView";
 import OsmMapView from "./OsmMapView";
+import { GOOGLE_BROWSER_KEY } from "@/lib/gmaps";
 
 export type { MapBase, MapPin };
 
@@ -13,7 +14,7 @@ interface Props {
   flyIn?: boolean;
 }
 
-const GOOGLE_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
+const GOOGLE_KEY = GOOGLE_BROWSER_KEY;
 const FORCED = import.meta.env["VITE_MAP_PROVIDER"] as string | undefined;
 
 /**

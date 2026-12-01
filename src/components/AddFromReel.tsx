@@ -6,9 +6,10 @@ import { searchAddresses } from "@/lib/maps.functions";
 import { addPlace, addReel } from "@/lib/user-map";
 import { track } from "@/lib/track";
 import OsmMapView from "@/components/OsmMapView";
+import { GOOGLE_BROWSER_KEY } from "@/lib/gmaps";
 import { sendFeedback } from "@/components/FeedbackWidget";
 
-const GOOGLE_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
+const GOOGLE_KEY = GOOGLE_BROWSER_KEY;
 // Same rule as the main map: VITE_MAP_PROVIDER=osm means free OpenFreeMap everywhere, Google only when it is allowed.
 const USE_GOOGLE = !!GOOGLE_KEY && import.meta.env["VITE_MAP_PROVIDER"] !== "osm";
 
