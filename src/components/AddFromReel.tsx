@@ -10,7 +10,15 @@ import { sendFeedback } from "@/components/FeedbackWidget";
 export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => void }) {
   const resolve = useServerFn(resolveReelPlace);
   const search = useServerFn(searchAddresses);
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(() => {
+    try {
+      const v = sessionStorage.getItem("unreel-pending-link");
+      if (v) sessionStorage.removeItem("unreel-pending-link");
+      return v ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [busy, setBusy] = useState(false);
   const [guess, setGuess] = useState<ReelPlaceGuess | null>(null);
   const [name, setName] = useState("");

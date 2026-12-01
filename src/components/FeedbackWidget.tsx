@@ -58,7 +58,7 @@ export function FeedbackButton({ signedIn, issuesUrl }: { signedIn: boolean; iss
     <>
       <button
         onClick={() => setOpen(true)}
-        className="fixed right-3 bottom-3 z-40 inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card/95 px-3 text-xs font-semibold text-ink shadow-sm backdrop-blur"
+        className="fixed right-3 bottom-24 z-40 inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card/95 px-3 text-xs font-semibold text-ink shadow-sm backdrop-blur"
       >
         <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] tracking-wide text-background uppercase">Beta</span>
         Feedback

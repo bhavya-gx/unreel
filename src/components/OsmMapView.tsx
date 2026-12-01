@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Map as MlMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./landing.css";
 import type { MapBase, MapPin } from "./GoogleMapView";
 
 // Free vector tiles, no key, no quota to blow: https://openfreemap.org
-const STYLE_URL = (import.meta.env["VITE_OSM_STYLE_URL"] as string | undefined) || "https://tiles.openfreemap.org/styles/liberty";
+const STYLE_URL = (import.meta.env["VITE_OSM_STYLE_URL"] as string | undefined) || "https://tiles.openfreemap.org/styles/positron";
 
 interface Props {
   pins: MapPin[];
@@ -21,11 +22,14 @@ function pinElement(color: string, emoji: string, title: string) {
   const el = document.createElement("div");
   el.title = title;
   el.setAttribute("role", "button");
-  el.style.cssText = "width:34px;height:44px;position:relative;cursor:pointer";
-  el.innerHTML =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 52" width="34" height="44" style="display:block">` +
-    `<path d="M20 51C20 51 37 30.5 37 19C37 9.6 29.4 2 20 2C10.6 2 3 9.6 3 19C3 30.5 20 51 20 51Z" fill="${color}" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>` +
-    `<span style="position:absolute;left:0;top:7px;width:34px;text-align:center;font-size:16px;line-height:20px">${emoji}</span>`;
+  el.style.cssText = "width:44px;height:48px;display:grid;place-items:center;cursor:pointer";
+  const pin = document.createElement("div");
+  pin.className = "sf-map-pin";
+  pin.style.setProperty("--pin", color);
+  const span = document.createElement("span");
+  span.textContent = emoji;
+  pin.appendChild(span);
+  el.appendChild(pin);
   return el;
 }
 
