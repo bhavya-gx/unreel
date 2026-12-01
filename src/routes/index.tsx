@@ -6,7 +6,7 @@ import { verdictMeta } from "@/lib/cali.types";
 import MapView from "@/components/MapView";
 import { useSession } from "@/lib/auth";
 import { Opening, OPENING_KEY } from "@/components/Opening";
-import { ArrowUpRight, ClipboardPaste, Compass, Link2, MapPin, Plus, Share2, Map as MapIcon, RotateCcw } from "lucide-react";
+import { ArrowUpRight, ClipboardPaste, Compass, Link2, MapPin, Plus, Share2, Map as MapIcon, RotateCcw, X } from "lucide-react";
 import "@/components/landing.css";
 
 const caliQuery = queryOptions({ queryKey: ["cali"], queryFn: () => getCaliData() });
@@ -68,6 +68,7 @@ function LandingPage() {
 
   const colors = useMemo(() => Object.fromEntries(data.categories.map((c) => [c.key, c.color])), [data.categories]);
   const places = useMemo(() => (cat ? data.places.filter((p) => p.cat === cat) : data.places), [data.places, cat]);
+  const picked = data.places.find((p) => String(p.id) === selectedId) ?? null;
   const countFor = (key: string) => data.places.filter((p) => p.cat === key).length;
 
   const submitLink = (e: FormEvent) => {
@@ -114,9 +115,6 @@ function LandingPage() {
             unreel<span>↗</span>
             <span className="l-beta">Public beta</span>
           </Link>
-          <span className="l-loc">
-            <MapPin size={14} /> San Francisco
-          </span>
           <div className="l-tools">
             <button type="button" className="l-glass" aria-label="Replay animated opening" onClick={() => setOpening(true)}>
               <RotateCcw size={17} />
@@ -127,7 +125,6 @@ function LandingPage() {
           </div>
         </div>
         <div className="intro-content">
-          <p className="l-eyebrow">Less scrolling. More going.</p>
           <h1>
             Your feed.
             <span>Your next adventure.</span>
@@ -242,6 +239,44 @@ function LandingPage() {
           </div>
         </div>
       </section>
+
+      {picked && (() => {
+        const v = verdictMeta(picked.verdict);
+        const q = encodeURIComponent(`${picked.name} ${picked.addr}`);
+        return (
+          <aside className="place-sheet" role="dialog" aria-label={picked.name}>
+            <button type="button" className="place-sheet-close" aria-label="Close" onClick={() => setSelectedId(null)}>
+              <X size={16} />
+            </button>
+            <div className="place-sheet-head">
+              <span className="place-emoji" style={{ backgroundColor: `${colors[picked.cat] ?? "#FF2D78"}1f` }}>
+                {picked.emoji}
+              </span>
+              <div>
+                <strong>{picked.name}</strong>
+                <small>{picked.addr}</small>
+                <span className={`place-verdict ${v.className}`}>{v.label}</span>
+              </div>
+            </div>
+            {(picked.rating || picked.price) && (
+              <p className="place-sheet-meta">
+                {[picked.rating ? `★ ${picked.rating}${picked.reviews ? ` (${picked.reviews})` : ""}` : null, picked.price].filter(Boolean).join("  ·  ")}
+              </p>
+            )}
+            {picked.consensus && <p className="place-sheet-text">{picked.consensus}</p>}
+            {picked.when && <p className="place-sheet-text"><b>When to go:</b> {picked.when}</p>}
+            {picked.note && <p className="place-sheet-text">{picked.note}</p>}
+            <div className="place-card-actions">
+              <a href={`https://www.google.com/maps/dir/?api=1&destination=${picked.lat},${picked.lon}`} target="_blank" rel="noreferrer">
+                Directions
+              </a>
+              <a href={`https://www.google.com/maps/search/?api=1&query=${q}`} target="_blank" rel="noreferrer">
+                Open in Google Maps
+              </a>
+            </div>
+          </aside>
+        );
+      })()}
 
       <nav className="l-dock" aria-label="Main navigation">
         <a href="/" className="is-on">

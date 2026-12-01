@@ -1,6 +1,6 @@
 /* Landing page, matched to the original SF Finder build (sky hero, paste card, chips, map + list, floating dock). */
 .sf-landing {
-  --l-bg: oklch(98.2% 0.005 240);
+  --l-bg: #fff;
   --l-ink: oklch(22% 0.021 248);
   --l-border: oklch(90% 0.015 240);
   --l-muted: oklch(95% 0.01 240);
@@ -138,3 +138,13 @@
   .l-dock a, .l-dock button { min-width: 68px; white-space: nowrap; }
   .opening-stage { width: min(96vw, 60svh); }
 }
+
+/* Place detail card, opens when a pin or list card is tapped */
+.place-sheet { position: fixed; z-index: 44; left: 0; right: 0; margin-inline: auto; bottom: calc(6.2rem + env(safe-area-inset-bottom)); width: min(94vw, 30rem); background: #fff; border: 1px solid var(--l-border); border-radius: 1.5rem; padding: 1.1rem; box-shadow: 0 16px 44px #23394c33; animation: .3s both l-arrive; display: grid; gap: .6rem; max-height: 60svh; overflow-y: auto; font-family: "Poppins", ui-sans-serif, system-ui, sans-serif; color: var(--l-ink); }
+.place-sheet-close { position: absolute; top: .7rem; right: .7rem; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--l-border); background: #fff; display: grid; place-items: center; cursor: pointer; color: var(--l-ink); }
+.place-sheet-head { display: flex; gap: .85rem; align-items: center; padding-right: 2rem; }
+.place-sheet-head strong { display: block; font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.place-sheet-head small { display: block; color: #566873; font-size: .8125rem; margin-top: .15rem; }
+.place-sheet-meta { margin: 0; font-size: .85rem; color: #566873; }
+.place-sheet-text { margin: 0; font-size: .85rem; line-height: 1.5; }
+@media (min-width: 1024px) { .place-sheet { left: auto; right: 1.5rem; margin-inline: 0; bottom: 6.2rem; } }

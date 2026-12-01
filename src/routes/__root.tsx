@@ -1,4 +1,5 @@
 import { BetaBar } from "@/components/BetaBar";
+import { Toaster } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -131,6 +132,7 @@ function RootComponent() {
       <BetaBar /> breaks all child routes. */}
       <Outlet />
       <BetaBar />
+      <Toaster position="top-center" />
     </QueryClientProvider>
   );
 }

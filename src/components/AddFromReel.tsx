@@ -7,6 +7,8 @@ import { addPlace, addReel } from "@/lib/user-map";
 import { track } from "@/lib/track";
 import { sendFeedback } from "@/components/FeedbackWidget";
 
+const GOOGLE_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
+
 export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => void }) {
   const resolve = useServerFn(resolveReelPlace);
   const search = useServerFn(searchAddresses);
@@ -167,11 +169,9 @@ export function AddFromReel({ mapId, onAdded }: { mapId: string; onAdded: () => 
             />
           </label>
 
-          {coords && (
+          {coords && GOOGLE_KEY && (
             <img
-              src={`https://maps.googleapis.com/maps/api/staticmap?center=${coords.lat},${coords.lon}&zoom=15&size=560x180&scale=2&markers=color:0xFF2D78%7C${coords.lat},${coords.lon}&key=${
-                import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] ?? ""
-              }`}
+              src={`https://maps.googleapis.com/maps/api/staticmap?center=${coords.lat},${coords.lon}&zoom=15&size=560x180&scale=2&markers=color:0xFF2D78%7C${coords.lat},${coords.lon}&key=${GOOGLE_KEY}`}
               alt={`Map preview for ${name}`}
               loading="lazy"
               className="h-24 w-full rounded-2xl object-cover"
