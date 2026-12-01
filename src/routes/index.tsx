@@ -27,13 +27,13 @@ const caliQuery = queryOptions({ queryKey: ["cali"], queryFn: () => getCaliData(
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Unreel — Your feed. Your next adventure." },
+      { title: "Unreel: Your feed. Your next adventure." },
       {
         name: "description",
         content:
           "Turn that saved reel into somewhere you actually go. Find the place, check the match and save it to your own map.",
       },
-      { property: "og:title", content: "Unreel — Your feed. Your next adventure." },
+      { property: "og:title", content: "Unreel: Your feed. Your next adventure." },
       {
         property: "og:description",
         content:
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/")({
           "Unreel: Your feed. Your next adventure. Chrome SF lettering and San Francisco stickers against a blue sky.",
       },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Unreel — Your feed. Your next adventure." },
+      { name: "twitter:title", content: "Unreel: Your feed. Your next adventure." },
       {
         name: "twitter:description",
         content:
