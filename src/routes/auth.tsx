@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/auth";
 import { track } from "@/lib/track";
+import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/Turnstile";
 import { betaStatus, type BetaStatus } from "@/lib/beta.functions";
 
 const ASK_FOR_SEAT_URL =
@@ -34,6 +35,9 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaRun, setCaptchaRun] = useState(0);
+  const needsCaptcha = !!TURNSTILE_SITE_KEY;
 
   useEffect(() => {
     if (session) navigate({ to: "/map" });
@@ -52,13 +56,13 @@ function AuthPage() {
     try {
       if (mode === "up" && betaFull) throw new Error("The beta is full right now. Ask for a seat below.");
       if (mode === "in") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email, password, options: captcha ? { captchaToken: captcha } : {} });
         if (error) throw error;
       } else {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { consent_contact: consent, source: document.referrer ? new URL(document.referrer).hostname : "direct" } },
+          options: { ...(captcha ? { captchaToken: captcha } : {}), data: { consent_contact: consent, source: document.referrer ? new URL(document.referrer).hostname : "direct" } },
         });
         if (error) throw error;
         track("signup", { consent });
@@ -69,6 +73,9 @@ function AuthPage() {
       toast.error(e instanceof Error ? e.message : "That didn't work");
     } finally {
       setBusy(false);
+      // A bot-check token works once: get a fresh one for the next try.
+      setCaptcha(null);
+      setCaptchaRun((n) => n + 1);
     }
   };
 
@@ -124,9 +131,10 @@ function AuthPage() {
                 <span>Email me about Unreel updates and ask for my feedback. I can opt out anytime.</span>
               </label>
             )}
+            <Turnstile key={`${mode}-${captchaRun}`} onToken={setCaptcha} />
             <button
               onClick={withEmail}
-              disabled={busy || !email || !password}
+              disabled={busy || !email || !password || (needsCaptcha && !captcha)}
               className="min-h-11 rounded-full bg-ink text-sm font-semibold text-background disabled:opacity-60"
             >
               {mode === "in" ? "Sign in" : "Create account"}
