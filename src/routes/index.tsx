@@ -16,24 +16,31 @@ const caliQuery = queryOptions({ queryKey: ["cali"], queryFn: () => getCaliData(
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Unreel - Save places from reels to your own map" },
+      { title: "Unreel — Your feed. Your next adventure." },
       {
         name: "description",
         content:
-          "Save your favourite places, add your addresses, ratings, photos and reels, then share your San Francisco map with friends in one tap.",
+          "Turn that saved reel into somewhere you actually go. Find the place, check the match and save it to your own map.",
       },
-      { property: "og:title", content: "Unreel - Save places from reels to your own map" },
+      { property: "og:title", content: "Unreel — Your feed. Your next adventure." },
       {
         property: "og:description",
-        content: "Add places, addresses, ratings, photos and reels, then share your map with friends.",
+        content: "Turn that saved reel into somewhere you actually go. Find the place, check the match and save it to your own map.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://sf-finder.lovable.app/" },
-      { property: "og:image", content: "https://sf-finder.lovable.app/og-sf.jpg" },
+      { property: "og:url", content: "https://tryunreel.vercel.app/" },
+      { property: "og:image", content: "https://tryunreel.vercel.app/og-unreel-sky-v1.jpg" },
+      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Unreel: Your feed. Your next adventure. Chrome SF lettering and San Francisco stickers against a blue sky." },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://sf-finder.lovable.app/og-sf.jpg" },
+      { name: "twitter:title", content: "Unreel — Your feed. Your next adventure." },
+      { name: "twitter:description", content: "Turn that saved reel into somewhere you actually go. Find the place, check the match and save it to your own map." },
+      { name: "twitter:image", content: "https://tryunreel.vercel.app/og-unreel-sky-v1.jpg" },
+      { name: "twitter:image:alt", content: "Unreel: Your feed. Your next adventure. Chrome SF lettering and San Francisco stickers against a blue sky." },
     ],
-    links: [{ rel: "canonical", href: "https://sf-finder.lovable.app/" }],
+    links: [{ rel: "canonical", href: "https://tryunreel.vercel.app/" }],
   }),
   loader: ({ context }) => {
     context.queryClient.ensureQueryData(caliQuery);
@@ -101,7 +108,7 @@ function LandingPage() {
   const share = async () => {
     const url = window.location.origin;
     try {
-      if (navigator.share) await navigator.share({ title: "Unreel", text: "Save places from reels to your own map", url });
+      if (navigator.share) await navigator.share({ title: "Unreel", text: "Your feed. Your next adventure.", url });
       else await navigator.clipboard.writeText(url);
     } catch {
       // cancelled
